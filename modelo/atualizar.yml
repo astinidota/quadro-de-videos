@@ -1,0 +1,37 @@
+# Quadro de vídeos (astini.ai): relê as redes a cada 6 horas e publica o quadro de novo, com a mesma senha.
+name: Quadro de vídeos
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: quadro-de-videos
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # O autor é o do último commit: a Vercel gratuita não publica commit de quem não é o dono do projeto.
+      # Se alguém publicou enquanto as redes eram lidas, começa de novo a partir da versão dele: um plano novo nunca é desfeito.
+      - env:
+          QUADRO: "PASTA_DO_QUADRO"
+          QUADRO_SENHA: ${{ secrets.QUADRO_SENHA }}
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+          META_TOKEN: ${{ secrets.META_TOKEN }}
+        run: |
+          git config user.name "$(git log -1 --format=%an)"
+          git config user.email "$(git log -1 --format=%ae)"
+          for vez in 1 2 3; do
+            node .github/quadro-de-videos/quadro.mjs nuvem "$QUADRO"
+            git add "$QUADRO/dados.bin" "$QUADRO/capas.bin"
+            git commit -m "Quadro de vídeos: redes atualizadas"
+            if git push; then exit 0; fi
+            git fetch origin "$GITHUB_REF_NAME"
+            git reset --hard FETCH_HEAD
+          done
+          exit 1

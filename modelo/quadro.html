@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quadro de vídeos</title>
+<!-- Quadro de vídeos, skill grátis de astini.ai. Licença MIT.
+     No computador: os dados vêm de videos.js (plano) e posts.js (redes), nesta mesma pasta.
+     No site: vêm de dados.bin e capas.bin, trancados com senha. -->
+<style>
+:root {
+  color-scheme: dark; view-transition-name: none;
+  --bg: #10222c; --bg2: #18303c; --bg3: #24414f; --trilho: #0b1a22;
+  --tx: #edf3f2; --tx2: #cddadb; --mu: #9db3ba; --li: rgba(190, 220, 230, .16);
+  --ac: #ffd23f; --ac-d: #1c1a05; --ok: #63d3a6; --ruim: #ff8f7d;
+  --lado: clamp(18px, 4vw, 60px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--tx); font: 1rem/1.5 Overpass, "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif; min-height: 100vh; -webkit-text-size-adjust: 100%; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; text-align: left; background: none; border: 0; }
+ol, ul { list-style: none; }
+h1, h2 { letter-spacing: -.015em; }
+a { color: inherit; text-decoration: underline; text-decoration-color: rgba(190, 220, 230, .4); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--ac); }
+:focus-visible { outline: 2px solid var(--ac); outline-offset: 3px; border-radius: 4px; }
+[hidden] { display: none !important; }
+.leve { color: var(--mu); }
+.ruim { color: var(--ruim); }
+
+#aviso { padding: 14px var(--lado); background: #4a231d; color: #ffd9d1; font-weight: 600; }
+#tela { max-width: 1520px; margin: 0 auto; padding: 40px var(--lado) 80px; }
+.espera { color: var(--mu); max-width: 46ch; animation: surge 0s 2.5s both; }
+@keyframes surge { from { opacity: 0; } to { opacity: 1; } }
+
+.topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 24px; }
+.topo > .bt { flex: none; }
+.topo h1 { font-size: clamp(1.7rem, 3.6vw, 2.75rem); font-weight: 600; line-height: 1.1; text-wrap: balance; }
+.topo p { margin-top: 10px; color: var(--mu); }
+
+.saida { margin: 28px calc(-1 * var(--lado)) 0; position: relative; }
+.saida ol { padding: 6px var(--lado) 32px; }
+.saida::after { content: ""; position: absolute; inset: auto 0 0; height: 14px; pointer-events: none; background: repeating-linear-gradient(115deg, var(--trilho) 0 22px, #223f4c 22px 26px); animation: anda 2.4s linear infinite; }
+@keyframes anda { from { background-position-x: 0; } to { background-position-x: -28.7px; } }
+.saida ol, .no-ar ol { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--bg3) transparent; }
+.saida li { flex: 0 0 158px; min-width: 0; scroll-snap-align: start; scroll-margin-left: var(--lado); }
+.no-ar li { flex: 0 0 132px; min-width: 0; }
+.cartaz { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; align-content: start; }
+.cartaz > b, .livre b { font-size: .95rem; white-space: nowrap; }
+.proximo .cartaz > b { color: var(--ac); }
+.capa { display: block; position: relative; aspect-ratio: 9 / 16; border-radius: 8px; overflow: hidden; background: var(--bg2); }
+.capa > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.capa .letra { display: grid; place-items: center; font-weight: 700; font-size: 1.7rem; color: #6f8a94; }
+.cartaz:hover .capa, .ficha:hover .capa { outline: 2px solid var(--ac); outline-offset: 2px; }
+.icones { display: flex; flex-wrap: wrap; gap: 4px; min-height: 24px; }
+.rede { width: 24px; height: 24px; flex: none; border-radius: 6px; color: #fff; display: grid; place-items: center; font-size: .78rem; font-weight: 700; background: #4b6470; }
+.rede svg { width: 100%; height: 100%; fill: currentColor; display: block; }
+.rede.youtube { background: #d8201b; } .rede.instagram { background: #c22f74; } .rede.facebook { background: #1668d8; } .rede.tiktok { background: #000; }
+.rede.falta { background: transparent; color: var(--mu); box-shadow: inset 0 0 0 1.5px var(--mu); }
+.nome { font-size: .92rem; line-height: 1.3; color: var(--tx2); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.views { font-weight: 700; }
+.livre { display: grid; gap: 8px; align-content: start; }
+.livre b { color: var(--mu); }
+.livre span { aspect-ratio: 9 / 16; border: 2px dashed var(--bg3); border-radius: 8px; display: grid; place-items: center; color: var(--mu); font-size: .9rem; }
+
+.quadro { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 40px; align-items: start; }
+.coluna { background: var(--trilho); border-radius: 10px; padding: 16px 12px 14px; display: grid; gap: 12px; }
+.coluna.tem { box-shadow: inset 0 4px var(--bg3); }
+.coluna.producao.tem { box-shadow: inset 0 4px var(--ok); }
+.coluna.aprovar.tem { box-shadow: inset 0 4px var(--ac); }
+.coluna ul { display: grid; gap: 8px; }
+section > h2 { font-size: 1.08rem; font-weight: 700; }
+.coluna > h2, .coluna > p { padding-inline: 4px; }
+section > h2 span { color: var(--mu); font-weight: 600; margin-left: 4px; }
+.coluna > p { color: var(--mu); padding-bottom: 6px; font-size: .95rem; }
+.ficha { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 12px; width: 100%; padding: 8px; border-radius: 8px; background: var(--bg2); }
+.ficha:hover { background: #21404f; }
+.ficha .capa { border-radius: 5px; background: var(--bg3); align-self: start; }
+.ficha .letra { font-size: 1.2rem; }
+.ficha .dados { display: grid; gap: 2px; align-content: start; font-size: .88rem; color: var(--mu); line-height: 1.35; overflow-wrap: anywhere; }
+.ficha strong { font-size: .95rem; font-weight: 600; color: var(--tx); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ficha .urgente { color: var(--ac); }
+.mais { justify-self: start; padding: 6px 4px; font-weight: 600; text-decoration: underline; text-decoration-color: rgba(190, 220, 230, .4); text-underline-offset: 3px; }
+
+.redes, .no-ar { margin-top: 44px; }
+.redes ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 10px; margin-top: 14px; }
+.redes li { background: var(--trilho); border-radius: 10px; padding: 14px; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; align-content: start; }
+.redes li b { display: block; line-height: 24px; overflow-wrap: anywhere; }
+.redes li p { font-size: .92rem; color: var(--tx2); overflow-wrap: anywhere; }
+.redes li .leve { color: var(--mu); } .redes li .ruim { color: var(--ruim); }
+.redes > p { margin-top: 6px; color: var(--mu); }
+.no-ar ol { padding: 14px 4px 12px; margin-inline: -4px; }
+
+.bt { display: inline-block; background: transparent; border: 1px solid rgba(190, 220, 230, .3); border-radius: 999px; padding: 8px 18px; min-height: 42px; font-weight: 600; }
+.bt:hover { border-color: var(--ac); }
+.bt.vai { background: var(--ac); border-color: var(--ac); color: var(--ac-d); }
+.bt.vai:hover { background: #ffdf73; }
+.redes > .bt { margin-top: 14px; }
+
+dialog { margin: auto; width: min(860px, calc(100vw - 28px)); max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); overflow: auto; border: 0; border-radius: 12px; color: var(--tx); background: var(--bg2); }
+dialog::backdrop { background: rgba(4, 12, 16, .78); }
+.aberto { display: grid; gap: 26px; padding: 22px; align-items: start; }
+.aberto.midia { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); }
+.aberto video, .aberto .parada { width: 100%; aspect-ratio: 9 / 16; max-height: calc(100vh - 76px); background: #000; border-radius: 8px; object-fit: contain; display: block; }
+.aberto > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.aberto h2:focus { outline: none; }
+.aberto h2 { font-size: 1.4rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.aberto p { overflow-wrap: anywhere; }
+.aberto ul { display: grid; gap: 10px; }
+.aberto li { display: flex; gap: 12px; align-items: center; }
+.aberto li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.aberto li small { display: block; font-size: .9rem; color: var(--mu); }
+.legenda { white-space: pre-line; color: var(--tx2); max-height: 240px; overflow-y: auto; font-size: .95rem; }
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+input { background: rgba(190, 220, 230, .07); border: 1px solid rgba(190, 220, 230, .3); border-radius: 10px; padding: 9px 12px; min-height: 42px; max-width: 100%; }
+
+.entrada { max-width: 400px; margin: 12vh auto 0; display: grid; gap: 14px; }
+.entrada h1 { font-size: 1.9rem; font-weight: 600; line-height: 1.1; }
+.entrada label { font-weight: 600; }
+.entrada input:not([type=checkbox]) { width: 100%; font-size: 1.05rem; min-height: 48px; }
+.entrada .ver { display: flex; gap: 10px; align-items: center; font-weight: 400; color: var(--tx2); }
+.entrada .ver input { width: 20px; height: 20px; min-height: 0; accent-color: var(--ac); }
+.entrada .bt { justify-self: start; }
+.entrada .bt:disabled { opacity: .6; cursor: progress; }
+
+@media (max-width: 1080px) { .quadro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  #tela { padding-top: 24px; }
+  .quadro { grid-template-columns: minmax(0, 1fr); margin-top: 28px; }
+  .saida li { flex-basis: 136px; }
+  .redes, .no-ar { margin-top: 34px; }
+  .aberto, .aberto.midia { grid-template-columns: minmax(0, 1fr); padding: 14px; gap: 16px; }
+  .aberto video, .aberto .parada { max-height: 52vh; }
+  .aberto .parada { width: auto; max-width: 100%; margin: 0 auto; }
+}
+::view-transition-group(*) { animation-duration: .6s; }
+@media (prefers-reduced-motion: reduce) { .saida::after { animation: none; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+</style>
+</head>
+<body>
+<p id="aviso" role="alert" hidden></p>
+<main id="tela"><p class="espera">Abrindo o quadro. Se parar aqui, peça à sua IA: “o quadro de vídeos não abriu, veja o que bloqueou”.</p></main>
+<dialog id="janela" aria-labelledby="titulo-aberto"></dialog>
+<script>
+"use strict";
+const COLUNAS = [
+  ["fila", "Na fila", "Nenhuma ideia esperando."],
+  ["producao", "Em produção", "Nada sendo editado agora."],
+  ["aprovar", "Esperando você", "Nada para aprovar."],
+  ["pronto", "Prontos, sem data", "Todo vídeo pronto já tem data."],
+];
+const ETAPAS = ["fila", "producao", "aprovar", "pronto", "agendado", "publicado"];
+const REDES = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
+const DIAS = 7, HORA = 36e5, DIA = 24 * HORA, NO_AR = 12;
+/** Vazio no computador; no site, o endereço da pasta do quadro. */
+const SITE = document.documentElement.dataset.site || "";
+const tela = document.getElementById("tela"), aviso = document.getElementById("aviso"), janela = document.getElementById("janela");
+let plano = null, redes = null, imagens = {}, desenhado = "", abertas = new Set();
+
+/* Todo texto entra como texto, nunca como HTML: o nome de um arquivo ou a legenda de um post não vira código. */
+function el(tag, props, ...filhos) {
+  const { foco, ...resto } = props || {}, n = Object.assign(document.createElement(tag), resto);
+  if (foco) n.dataset.foco = foco;
+  n.append(...filhos.flat().filter((f) => f !== null && f !== undefined && f !== false && f !== ""));
+  return n;
+}
+const texto = (v) => (v === null || v === undefined || typeof v === "object" ? "" : String(v).trim());
+const lista = (v) => (Array.isArray(v) ? v : v ? [v] : []).map(texto).filter(Boolean);
+const objetos = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []);
+const linkWeb = (v) => (/^https?:\/\//i.test(texto(v)) ? texto(v) : null);
+const numero = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const num = (n) => n.toLocaleString("pt-BR");
+const plural = (n, um, muitos) => num(n) + " " + (n === 1 ? um : muitos);
+
+/* Caminho do computador vira endereço que o navegador abre: C:\a b\c#1.mp4, /Users/x/v.mp4 ou ../v.mp4. */
+function endereco(caminho) {
+  let c = texto(caminho);
+  if (!c) return null;
+  if (/^(https?|file|data|blob):/i.test(c)) return /^(https?|file):/i.test(c) ? c : null;
+  if (/^[a-z]:[\\/]/i.test(c) || c.startsWith("\\\\") || !c.includes("/")) c = c.replace(/\\/g, "/");
+  const partes = c.split("/").map((p, i) => (i === 0 && /^[a-z]:$/i.test(p) ? p : encodeURIComponent(p))).join("/");
+  if (/^[a-z]:\//i.test(c)) return "file:///" + partes;
+  return c.startsWith("//") ? "file:" + partes : c.startsWith("/") ? "file://" + partes : partes;
+}
+/* No site a capa vem junto dos dados, e só imagem comum é aceita. */
+const imagemDoSite = (nome) => { const i = Object.hasOwn(imagens, texto(nome)) ? imagens[texto(nome)] : null; return /^data:image\/(jpeg|png|webp);base64,/.test(i || "") ? i : null; };
+const capaDoPlano = (c) => (SITE ? imagemDoSite(c) : endereco(c));
+const capaDoPost = (c) => (SITE ? imagemDoSite(c) : /^capas\/[\w.-]+$/.test(texto(c)) ? texto(c) : null);
+
+/* ---------- datas ---------- */
+
+/* Data sem fuso é a hora do computador da pessoa. Só o dia, sem hora, também vale. */
+function instante(d) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d))?/.exec(texto(d));
+  if (!m) return null;
+  const t = new Date(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0));
+  return t.getMonth() === m[2] - 1 && t.getDate() === +m[3] ? { t: +t, hora: m[4] ? m[4] + ":" + m[5] : null } : null;
+}
+const doisDigitos = (n) => String(n).padStart(2, "0");
+const deUtc = (t) => { const d = new Date(t); return { t, hora: doisDigitos(d.getHours()) + ":" + doisDigitos(d.getMinutes()) }; };
+const meiaNoite = (t) => new Date(t).setHours(0, 0, 0, 0);
+function nomeDoDia(t, agora) {
+  const n = Math.round((meiaNoite(t) - meiaNoite(agora)) / DIA);
+  if (n === 0) return "hoje";
+  if (n === 1) return "amanhã";
+  if (n === -1) return "ontem";
+  const d = new Date(t), dm = doisDigitos(d.getDate()) + "/" + doisDigitos(d.getMonth() + 1);
+  return n > 1 && n < 7 ? ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][d.getDay()] + " " + dm : dm;
+}
+const quando = (i, agora) => nomeDoDia(i.t, agora) + (i.hora ? " às " + i.hora : "");
+const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* ---------- plano ---------- */
+
+function lerPlano(q, agora) {
+  const vistos = new Map();
+  return objetos(q.videos).map((v) => {
+    const i = instante(v.data);
+    let etapa = ETAPAS.includes(v.etapa) ? v.etapa : "aprovar", nota = texto(v.nota), urgente = false, passou = false;
+    if (!ETAPAS.includes(v.etapa)) { nota = nota || "etapa desconhecida em videos.js"; urgente = true; }
+    if (etapa === "agendado" && !i) { etapa = "pronto"; nota = nota || "agendado, mas sem data válida"; urgente = true; }
+    // Passou da hora: o quadro não sabe se saiu, então pergunta em vez de sumir com o vídeo.
+    else if (etapa === "agendado" && (i.hora ? i.t : meiaNoite(i.t) + DIA) < agora) { etapa = "aprovar"; nota = "era para sair " + quando(i, agora) + ". Saiu?"; urgente = passou = true; }
+    const arquivo = texto(v.arquivo), titulo = texto(v.titulo) || arquivo.split(/[\\/]/).pop() || "Vídeo sem título";
+    const base = arquivo || titulo, n = (vistos.get(base) || 0) + 1;
+    vistos.set(base, n);
+    return { id: base + "|" + n, titulo, etapa, nota, urgente, passou, i, arquivo, src: SITE ? null : endereco(v.arquivo), capa: capaDoPlano(v.capa), canal: texto(v.canal), redes: lista(v.redes), legenda: texto(v.legenda), link: linkWeb(v.link), posts: [] };
+  });
+}
+
+/* ---------- redes: o mesmo vídeo em várias redes vira um cartão ---------- */
+
+const semEnfeite = (t) => t.replace(/#[\p{L}\p{N}_]+/gu, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const chaveDe = (t) => ({ c: semEnfeite(t), cortado: t.length >= 100 && t.endsWith("…") });
+const mesmoTitulo = (a, b) => !!a.c && !!b.c && (a.c === b.c || (a.cortado && b.c.startsWith(a.c)) || (b.cortado && a.c.startsWith(b.c)));
+/* "Parte 2" e "Link na bio" servem para vídeos diferentes: só título com corpo junta sozinho. */
+const temCorpo = (k) => { const letras = k.c.replace(/ /g, "").length; return letras >= 20 || (letras >= 12 && k.c.split(" ").length >= 3); };
+const folga = (k) => (k.c.length >= 25 ? 3 * DIA : DIA);
+const redeDe = (nome) => { const n = semEnfeite(nome).replace(/ /g, ""); return n.startsWith("youtube") || n === "shorts" ? "youtube" : n.startsWith("instagram") || n === "reels" ? "instagram" : Object.hasOwn(REDES, n) ? n : null; };
+
+function lerPosts(r) {
+  const posts = [];
+  for (const c of objetos(r && r.contas)) {
+    if (!Object.hasOwn(REDES, c.rede)) continue;
+    const conta = c.rede + ":" + texto(c.conta), vezes = new Map(), daConta = [];
+    for (const p of objetos(c.posts)) {
+      const t = Date.parse(p.em);
+      if (!Number.isFinite(t)) continue;
+      const titulo = texto(p.titulo), k = chaveDe(titulo);
+      vezes.set(k.c, (vezes.get(k.c) || 0) + 1);
+      daConta.push({ rede: c.rede, conta, nomeDaConta: texto(c.conta), id: texto(p.id), titulo, k, t, link: linkWeb(p.link), views: numero(p.views), capa: capaDoPost(p.capa) });
+    }
+    for (const p of daConta) p.junta = temCorpo(p.k) && vezes.get(p.k.c) === 1;
+    posts.push(...daConta);
+  }
+  return posts.sort((a, b) => a.t - b.t);
+}
+function agrupar(posts) {
+  const grupos = [], comeco = new Map();
+  for (const p of posts) {
+    const inicio = p.k.c.slice(0, 40), vizinhos = p.junta ? comeco.get(inicio) || [] : [];
+    const g = vizinhos.find((x) => mesmoTitulo(x[0].k, p.k) && p.t - x[0].t <= folga(p.k) && !x.some((y) => y.conta === p.conta));
+    if (g) { g.push(p); continue; }
+    const novo = [p];
+    grupos.push(novo);
+    if (p.junta) comeco.set(inicio, [...(comeco.get(inicio) || []), novo]);
+  }
+  return grupos;
+}
+/* O mesmo vídeo tem mais de um formato de link no YouTube; nas outras redes basta tirar o que vem depois da "?". */
+const nomeDoLink = (l) => { const y = /(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{11})/.exec(l || ""); return y ? y[1] : (l || "").replace(/[?#].*$/, "").replace(/\/+$/, "").replace(/^https?:\/\/(www\.)?/i, ""); };
+
+/** Liga o vídeo do plano ao que apareceu nas redes. Só com certeza: na dúvida o quadro continua perguntando. */
+function casar(videos, grupos) {
+  const soltos = new Set(grupos);
+  const chaves = new Map(videos.map((v) => [v, [chaveDe(v.titulo), chaveDe(v.legenda.split("\n")[0])].filter((k) => k.c)]));
+  const igual = (v, g, exigeCorpo) => chaves.get(v).some((k) => (!exigeCorpo || temCorpo(k)) && g.some((p) => mesmoTitulo(k, p.k)));
+  const umPorConta = (gs) => { const c = gs.flat().map((p) => p.conta); return new Set(c).size === c.length; };
+  const rodada = (quais, serve) => {
+    const pares = quais.filter((v) => !v.posts.length).map((v) => [v, [...soltos].filter((g) => serve(v, g))]).filter(([, gs]) => gs.length);
+    const donos = new Map();
+    for (const [, gs] of pares) for (const g of gs) donos.set(g, (donos.get(g) || 0) + 1);
+    for (const [v, gs] of pares) if (umPorConta(gs) && gs.every((g) => donos.get(g) === 1)) { v.posts = gs.flat().sort((a, b) => a.t - b.t); gs.forEach((g) => soltos.delete(g)); }
+  };
+  const comData = videos.filter((v) => v.i && (v.passou || v.etapa === "agendado" || v.etapa === "publicado"));
+  rodada(videos.filter((v) => v.link), (v, g) => g.some((p) => p.link && nomeDoLink(p.link) === nomeDoLink(v.link)));
+  rodada(comData, (v, g) => v.i.hora && Math.abs(g[0].t - v.i.t) <= 2 * HORA && igual(v, g, false));
+  rodada(comData.filter((v) => v.passou), (v, g) => g[0].t >= v.i.t - 12 * HORA && g[0].t <= v.i.t + 48 * HORA && igual(v, g, true));
+  rodada(comData.filter((v) => v.etapa === "publicado"), (v, g) => Math.abs(g[0].t - v.i.t) <= 3 * DIA && igual(v, g, true));
+  rodada(videos.filter((v) => v.etapa === "publicado" && !v.i), (v, g) => igual(v, g, true));
+  for (const v of videos) {
+    if (v.posts.length) { v.etapa = "publicado"; v.passou = v.urgente = false; v.nota = v.nota.endsWith("Saiu?") ? "" : v.nota; v.i = deUtc(v.posts[0].t); continue; }
+    if (v.etapa !== "pronto" && (v.etapa !== "aprovar" || v.passou)) continue;
+    const g = [...soltos].find((x) => igual(v, x, true));
+    if (g) { v.nota = "achei um post com este título no " + REDES[g[0].rede] + ". Já saiu?"; v.urgente = v.talvez = true; }
+  }
+  return [...soltos];
+}
+const MELHOR_CAPA = ["tiktok", "instagram", "facebook", "youtube"];
+const capaDoGrupo = (ps) => ps.filter((p) => p.capa).sort((a, b) => MELHOR_CAPA.indexOf(a.rede) - MELHOR_CAPA.indexOf(b.rede))[0]?.capa || null;
+const somar = (ps) => { const l = ps.map((p) => p.views).filter((n) => n !== null); return l.length ? l.reduce((s, n) => s + n, 0) : null; };
+
+function livres(q, videos, agora) {
+  const horas = [...new Set(lista(q.horarios))].map((h) => /^(\d{1,2}):(\d\d)$/.exec(h)).filter((m) => m && m[1] < 24 && m[2] < 60);
+  const ocupado = new Set(videos.filter((v) => v.etapa === "agendado").map((v) => v.i.t)), r = [];
+  for (let d = 0; d < DIAS; d++) for (const m of horas) {
+    const x = new Date(agora);
+    x.setDate(x.getDate() + d);
+    x.setHours(+m[1], +m[2], 0, 0);
+    if (+x > agora && !ocupado.has(+x)) r.push({ livre: true, i: { t: +x, hora: doisDigitos(m[1]) + ":" + m[2] } });
+  }
+  return r;
+}
+
+/** Tudo o que a tela mostra, já pronto. Se isto não mudou, a tela não é tocada: por isso ela não pisca. */
+function montar(q, r, agora) {
+  const videos = lerPlano(q, agora), soltos = casar(videos, agrupar(lerPosts(r)));
+  for (const g of soltos) videos.push({ id: "post:" + g[0].conta + ":" + g[0].id, titulo: g[0].titulo || "Vídeo sem legenda", etapa: "publicado", nota: "", i: deUtc(g[0].t), arquivo: "", src: null, capa: null, canal: "", redes: [], legenda: "", link: null, posts: g });
+  for (const v of videos) {
+    v.capa = v.capa || capaDoGrupo(v.posts);
+    v.views = somar(v.posts);
+    v.quando = v.i ? quando(v.i, agora) : "";
+    const vistas = new Set(v.posts.map((p) => p.rede));
+    v.icones = [...[...vistas].map((x) => ({ rede: x, nome: REDES[x] })), ...v.redes.filter((x) => !vistas.has(redeDe(x))).map((x) => ({ rede: redeDe(x), nome: redeDe(x) ? REDES[redeDe(x)] : x, falta: v.posts.length > 0 }))];
+    for (const p of v.posts) p.quando = quando(deUtc(p.t), agora);
+  }
+  const de = (e) => videos.filter((v) => v.etapa === e), marcados = de("agendado").sort((a, b) => a.i.t - b.i.t);
+  const lido = Date.parse(r && r.lido_em);
+  return {
+    nome: texto(q.nome), marcados: marcados.length, proximo: marcados[0]?.id,
+    agenda: [...marcados, ...livres(q, videos, agora).map((l) => ({ ...l, quando: quando(l.i, agora) }))].sort((a, b) => a.i.t - b.i.t),
+    colunas: COLUNAS.map(([etapa, nome, vazio]) => ({ etapa, nome, vazio, videos: de(etapa).sort((a, b) => b.urgente - a.urgente) })),
+    publicados: de("publicado").sort((a, b) => (b.i ? b.i.t : 0) - (a.i ? a.i.t : 0)),
+    lido: Number.isFinite(lido) ? quando(deUtc(lido), agora) : "",
+    contas: objetos(r && r.contas).filter((c) => Object.hasOwn(REDES, c.rede)).map((c) => {
+      const posts = objetos(c.posts), dela = Date.parse(c.lido_em);
+      return { rede: c.rede, conta: texto(c.conta), link: linkWeb(c.link), seguidores: numero(c.seguidores), quantos: posts.length, comViews: posts.filter((p) => numero(p.views) !== null).length, views: somar(posts.map((p) => ({ views: numero(p.views) }))), estado: texto(c.estado), motivo: texto(c.motivo), antiga: posts.length && Number.isFinite(dela) && lido - dela > HORA ? quando(deUtc(dela), agora) : "" };
+    }),
+  };
+}
+
+/* ---------- capas ---------- */
+
+/* A imagem da pessoa, a capa do post ou um quadro do próprio vídeo, desenhado uma vez só. O vídeo é solto em
+   seguida: navegador não aguenta cem vídeos abertos. */
+const capas = new Map(), espera = [];
+let naVez = 0;
+function puxar() {
+  while (naVez < 4 && espera.length) { naVez++; espera.shift()(() => { naVez--; puxar(); }); }
+}
+const olho = new IntersectionObserver((es) => es.forEach((e) => {
+  if (!e.isIntersecting) return;
+  olho.unobserve(e.target);
+  espera.push((fim) => fotografar(e.target, e.target.src, fim));
+  puxar();
+}), { rootMargin: "300px" });
+function fotografar(caixa, src, fim) {
+  const f = el("video", { muted: true, playsInline: true, preload: "auto" });
+  let acabou = false;
+  const sair = () => { if (acabou) return; acabou = true; clearTimeout(limite); f.removeAttribute("src"); f.load(); fim(); };
+  const limite = setTimeout(sair, 12000);
+  f.onloadedmetadata = () => { f.currentTime = Math.min(1, (f.duration || 2) / 2); };
+  f.onseeked = () => {
+    if (acabou || !f.videoWidth) return sair();
+    const c = el("canvas", { width: 360, height: Math.round(360 * f.videoHeight / f.videoWidth) });
+    c.getContext("2d").drawImage(f, 0, 0, c.width, c.height);
+    caixa.replaceChildren(c);
+    sair();
+  };
+  f.onerror = sair;
+  f.src = src;
+}
+function capa(v) {
+  const chave = v.id + "|" + v.titulo + "|" + (v.capa || "") + "|" + v.src;
+  if (capas.has(chave)) return capas.get(chave);
+  const letra = () => el("span", { className: "letra" }, (v.titulo.match(/[\p{L}\p{N}]/u) || ["?"])[0].toUpperCase());
+  const caixa = el("span", { className: "capa" }, letra());
+  caixa.setAttribute("aria-hidden", "true");
+  caixa.src = v.src;
+  if (v.capa) {
+    const img = el("img", { alt: "", decoding: "async", loading: SITE ? "eager" : "lazy", src: v.capa });
+    img.onerror = () => { caixa.replaceChildren(letra()); if (v.src) olho.observe(caixa); };
+    caixa.replaceChildren(img);
+  } else if (v.src) olho.observe(caixa);
+  capas.set(chave, caixa);
+  return caixa;
+}
+
+/* ---------- desenho ---------- */
+
+const DESENHO = {
+  youtube: [["path", { d: "M10 8.6v6.8l5.8-3.4z" }]],
+  instagram: [["rect", { x: 6, y: 6, width: 12, height: 12, rx: 3.6, fill: "none", stroke: "currentColor", "stroke-width": 1.8 }], ["circle", { cx: 12, cy: 12, r: 2.8, fill: "none", stroke: "currentColor", "stroke-width": 1.8 }]],
+  facebook: [["path", { d: "M13.2 19v-6h2l.4-2.4h-2.4V9.2c0-.8.3-1.3 1.4-1.3h1.1V5.7c-.3 0-1-.1-1.8-.1-1.9 0-3.1 1.1-3.1 3.2v1.8H8.700V13h2.1v6z" }]],
+  tiktok: [["path", { d: "M12.6 5h2.3c.2 1.7 1.2 2.8 2.9 2.9v2.3c-1.1 0-2.1-.3-2.9-.9v4.9c0 2.7-1.9 4.3-4.2 4.3-2.2 0-3.9-1.6-3.9-3.8 0-2.4 2-4.1 4.5-3.8v2.4c-1.2-.3-2.1.4-2.1 1.4 0 .9.7 1.5 1.5 1.5 1 0 1.9-.6 1.9-2z" }]],
+};
+function icone({ rede, nome, falta }) {
+  const n = el("span", { className: "rede " + (rede || "") + (falta ? " falta" : ""), role: "img", ariaLabel: nome + (falta ? ", ainda não vi lá" : ""), title: nome + (falta ? ", ainda não vi lá" : "") });
+  if (!rede) { n.append(nome.charAt(0).toUpperCase()); return n; }
+  const criar = (tag, atributos) => { const x = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(atributos)) x.setAttribute(k, v); return x; };
+  const svg = criar("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
+  svg.append(...DESENHO[rede].map(([t, a]) => criar(t, a)));
+  n.append(svg);
+  return n;
+}
+const marcar = (n, v) => { n.dataset.nome = "v" + [...v.id].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7).toString(36); return n; };
+const linhaDeViews = (v) => v.views !== null && el("span", { className: "views" }, plural(v.views, "view", "views"));
+function cartaz(v) {
+  return el("button", { type: "button", className: "cartaz", foco: v.id, onclick: () => abrir(v.id) }, el("b", {}, v.quando || "sem data"), capa(v),
+    el("span", { className: "icones" }, v.icones.map(icone)), el("span", { className: "nome" }, v.titulo), linhaDeViews(v));
+}
+function ficha(v) {
+  return el("button", { type: "button", className: "ficha", foco: v.id, onclick: () => abrir(v.id) }, capa(v),
+    el("span", { className: "dados" }, el("strong", {}, v.titulo), v.canal && el("span", {}, v.canal), v.nota && el("span", { className: v.urgente ? "urgente" : "" }, v.nota)));
+}
+const maisOuMenos = (chave, total, limite) => total > limite && el("button", { type: "button", className: "mais", foco: "mais:" + chave, ariaExpanded: String(abertas.has(chave)), onclick: () => { abertas.has(chave) ? abertas.delete(chave) : abertas.add(chave); desenhar(); } }, abertas.has(chave) ? "Mostrar menos" : "Mostrar mais " + (total - limite));
+
+function cartaoDaConta(c) {
+  const guardado = c.quantos ? " Os números são da última leitura." : "";
+  const problema = c.estado === "sem_views" ? "A rede não deixou ler as views." : c.estado === "chave" ? "A chave venceu ou foi cancelada: crie outra." + guardado : c.estado === "falhou" ? "Não deu para ler agora" + (c.motivo ? ": " + c.motivo : "") + "." + guardado : "";
+  return el("li", {}, icone({ rede: c.rede, nome: REDES[c.rede] }), el("div", {},
+    el("b", {}, c.link ? el("a", { href: c.link, target: "_blank", rel: "noopener noreferrer" }, c.conta) : c.conta),
+    c.seguidores !== null && el("p", {}, plural(c.seguidores, "seguidor", "seguidores")),
+    c.views !== null ? el("p", {}, plural(c.views, "view", "views") + " em " + plural(c.comViews, "vídeo", "vídeos")) : c.quantos ? el("p", {}, plural(c.quantos, "vídeo", "vídeos") + ", sem o número de views") : c.estado === "ok" && el("p", { className: "leve" }, "Nenhum vídeo nos últimos 90 dias."),
+    problema && el("p", { className: "ruim" }, problema), c.antiga && el("p", { className: "leve" }, "Lida " + c.antiga + ".")));
+}
+
+let modelo = null;
+function desenhar() {
+  const m = montar(plano, redes, Date.now()), assinatura = JSON.stringify([m, [...abertas]]);
+  if (assinatura === desenhado) return;
+  desenhado = assinatura; modelo = m;
+  const porColuna = matchMedia("(max-width: 640px)").matches ? 4 : 6;
+  const foco = tela.contains(document.activeElement) ? document.activeElement.dataset.foco : null;
+  const rolagem = [".saida ol", ".no-ar ol"].map((s) => [s, tela.querySelector(s)?.scrollLeft || 0]);
+  document.title = m.nome || "Quadro de vídeos";
+  const quantos = (e) => m.colunas.find((c) => c.etapa === e).videos.length;
+  const resumo = [quantos("producao") && quantos("producao") + " em produção", quantos("aprovar") && plural(quantos("aprovar"), "espera você", "esperam você"), quantos("pronto") && plural(quantos("pronto"), "pronto sem data", "prontos sem data")].filter(Boolean).join(", ") || "Nada em produção agora";
+  tela.replaceChildren(...[
+    el("header", { className: "topo" }, el("div", {}, el("h1", {}, m.marcados ? plural(m.marcados, "vídeo marcado para sair", "vídeos marcados para sair") : "Nenhum vídeo marcado para sair"), el("p", {}, (m.nome ? m.nome + ". " : "") + resumo + ".")),
+      SITE && el("button", { type: "button", className: "bt", foco: "sair", onclick: sair }, "Sair")),
+    m.agenda.length > 0 && el("section", { className: "saida", ariaLabel: "Agenda" }, el("ol", {}, m.agenda.map((a) => a.livre
+      ? el("li", { className: "livre" }, el("b", {}, a.quando), el("span", {}, "Horário livre"))
+      : marcar(el("li", { className: a.id === m.proximo ? "proximo" : "" }, cartaz(a)), a)))),
+    el("div", { className: "quadro" }, m.colunas.map((c) => el("section", { className: "coluna " + c.etapa + (c.videos.length ? " tem" : "") },
+      el("h2", {}, c.nome, " ", el("span", {}, num(c.videos.length))),
+      c.videos.length ? el("ul", {}, (abertas.has(c.etapa) ? c.videos : c.videos.slice(0, porColuna)).map((v) => marcar(el("li", {}, ficha(v)), v))) : el("p", {}, c.vazio),
+      maisOuMenos(c.etapa, c.videos.length, porColuna)))),
+    (m.contas.length > 0 || !SITE) && el("section", { className: "redes" }, el("h2", {}, "Suas redes"),
+      m.contas.length ? [m.lido && el("p", {}, "Lidas " + m.lido + "."), el("ul", {}, m.contas.map(cartaoDaConta))] : el("p", {}, "Ligue as redes para ver seguidores, views e o que já saiu. YouTube e TikTok só precisam do seu @."),
+      !SITE && el("button", { type: "button", className: "bt", foco: "redes", onclick: (e) => copiar(m.contas.length ? "No quadro de vídeos, leia as minhas redes de novo." : "No quadro de vídeos, ligue as minhas redes. O meu @ é: ", e.currentTarget) }, m.contas.length ? "Ler de novo" : "Ligar as redes")),
+    m.publicados.length > 0 && el("section", { className: "no-ar" }, el("h2", {}, "Publicados ", el("span", {}, num(m.publicados.length))),
+      el("ol", {}, (abertas.has("publicado") ? m.publicados : m.publicados.slice(0, NO_AR)).map((v) => marcar(el("li", {}, cartaz(v)), v))), maisOuMenos("publicado", m.publicados.length, NO_AR)),
+  ].filter(Boolean));
+  for (const [s, x] of rolagem) { const n = tela.querySelector(s); if (n) n.scrollLeft = x; }
+  if (foco) focar(foco);
+}
+const focar = (nome) => [...tela.querySelectorAll("[data-foco]")].find((n) => n.dataset.foco === nome)?.focus({ preventScroll: true });
+/** Quando um dado muda, o cartão anda até o lugar novo; o resto da tela fica parado. */
+function mudar() {
+  const calmo = !modelo || !document.startViewTransition || document.hidden || janela.open || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (calmo || JSON.stringify([montar(plano, redes, Date.now()), [...abertas]]) === desenhado) return desenhar();
+  const nomear = (sim) => { const usados = new Set(); for (const n of tela.querySelectorAll("li[data-nome]")) { const nome = n.dataset.nome, repete = usados.has(nome); usados.add(nome); n.style.viewTransitionName = sim && !repete && usados.size <= 120 ? nome : ""; } };
+  nomear(true);
+  const t = document.startViewTransition(() => { desenhar(); nomear(true); });
+  t.ready.catch(() => {});
+  t.finished.catch(() => {}).then(() => nomear(false));
+}
+
+/* ---------- vídeo aberto ---------- */
+
+/* A tela não grava nada: cada botão copia um pedido pronto para colar na IA, que muda o quadro. */
+async function copiar(pedido, botao) {
+  let ok = true;
+  try { await navigator.clipboard.writeText(pedido); } catch {
+    const t = el("textarea", { value: pedido });
+    (janela.open ? janela : document.body).append(t); t.select(); ok = document.execCommand("copy"); t.remove(); botao.focus();
+  }
+  const antes = botao.dataset.nome || botao.textContent;
+  botao.dataset.nome = antes;
+  botao.textContent = ok ? "Copiado. Cole na IA" : "Não consegui copiar";
+  setTimeout(() => { botao.textContent = antes; }, 2500);
+}
+function abrir(id) {
+  const v = [...modelo.agenda, ...modelo.colunas.flatMap((c) => c.videos), ...modelo.publicados].find((x) => x.id === id);
+  if (!v) return;
+  const qual = "“" + v.titulo + "”" + (v.arquivo ? " (" + v.arquivo + ")" : "");
+  const acao = (nome, pedido, forte) => el("button", { type: "button", className: forte ? "bt vai" : "bt", onclick: (e) => { const p = pedido(); if (p) copiar("No quadro de vídeos, " + p, e.currentTarget); } }, nome);
+  const dia = el("input", { type: "datetime-local", ariaLabel: "Dia e hora" });
+  const comData = (nome, forte) => [dia, acao(nome, () => { if (!dia.value) { dia.focus(); return null; } return "marque " + qual + " para " + dia.value.replace("T", " às ") + "."; }, forte)];
+  const saiu = () => acao("Saiu", () => "o vídeo " + qual + " foi publicado. Passe para publicado.", true);
+  const acoes = v.passou ? [saiu(), ...comData("Marcar outro dia")]
+    : v.etapa === "aprovar" ? [v.talvez && saiu(), acao("Aprovar", () => "aprove " + qual + ". Ele vai para prontos, sem data.", !v.talvez), acao("Pedir mudança", () => "devolva " + qual + " para produção. O que precisa mudar: ")]
+    : v.etapa === "fila" ? [acao("Começar", () => "passe " + qual + " para produção.", true)]
+    : v.etapa === "producao" ? [acao("Mandar para aprovar", () => "passe " + qual + " para esperando aprovação.", true)]
+    : v.etapa === "pronto" ? [v.talvez && saiu(), ...comData("Marcar", !v.talvez)]
+    : v.etapa === "agendado" ? [...comData("Trocar o dia", true), acao("Tirar da agenda", () => "tire a data de " + qual + ". Ele volta para prontos.")] : [];
+  const nome = v.etapa === "agendado" ? "Marcado" : v.etapa === "publicado" ? "Publicado" : COLUNAS.find((c) => c[0] === v.etapa)[1];
+  let midia = null;
+  if (v.src) {
+    midia = el("video", { src: v.src, controls: true, playsInline: true, preload: "metadata" });
+    if (v.capa) midia.poster = v.capa;
+    midia.onerror = () => midia.replaceWith(el("p", { className: "leve" }, "O navegador não conseguiu abrir este arquivo. Ele pode ter mudado de lugar ou estar num formato que só o seu editor abre."));
+  } else if (v.capa) midia = el("img", { className: "parada", src: v.capa, alt: "" });
+  const faltam = v.icones.filter((i) => !v.posts.length || i.falta);
+  janela.replaceChildren(el("div", { className: midia ? "aberto midia" : "aberto" }, midia, el("div", {},
+    el("h2", { id: "titulo-aberto", tabIndex: -1 }, v.titulo),
+    el("p", { className: "leve" }, (v.canal ? v.canal + ". " : "") + nome + (v.quando && !v.passou ? ", " + v.quando : "") + (v.views !== null && v.posts.length > 1 ? ". " + plural(v.views, "view", "views") + " no total" : "") + "."),
+    v.nota && el("p", {}, maiuscula(v.nota)),
+    (v.posts.length > 0 || faltam.length > 0) && el("ul", {},
+      v.posts.map((p) => el("li", {}, icone({ rede: p.rede, nome: REDES[p.rede] }), el("span", {}, p.link ? el("a", { href: p.link, target: "_blank", rel: "noopener noreferrer" }, REDES[p.rede]) : REDES[p.rede], el("small", {}, p.nomeDaConta + ", " + p.quando + (p.views === null ? ", sem o número de views" : ", " + plural(p.views, "view", "views")))))),
+      faltam.map((i) => el("li", {}, icone(i), el("span", {}, i.nome, i.falta && el("small", {}, "está no plano, ainda não vi lá"))))),
+    v.link && !v.posts.length && el("p", {}, el("a", { href: v.link, target: "_blank", rel: "noopener noreferrer" }, "Ver na rede")),
+    v.legenda && el("p", { className: "legenda", tabIndex: 0 }, v.legenda),
+    v.arquivo && el("p", { className: "leve" }, v.arquivo),
+    SITE && v.arquivo && el("p", { className: "leve" }, "O vídeo fica no seu computador. Aqui ele não toca."),
+    acoes.length > 0 && el("div", { className: "acoes" }, acoes),
+    acoes.length > 0 && el("p", { className: "leve" }, "O botão copia o pedido. Cole na sua IA e o quadro muda."),
+    el("div", {}, el("button", { type: "button", className: "bt", onclick: () => janela.close() }, "Fechar")))));
+  janela.dataset.de = id;
+  janela.showModal();
+  // Sem isto o foco cairia no campo de data, no meio da janela.
+  document.getElementById("titulo-aberto").focus({ preventScroll: true });
+  janela.scrollTop = 0;
+}
+janela.addEventListener("click", (e) => { if (e.target === janela) janela.close(); });
+janela.addEventListener("close", () => { janela.replaceChildren(); focar(janela.dataset.de); });
+
+function avisar(m) { if (aviso.textContent !== m) aviso.textContent = m; aviso.hidden = !m; }
+
+/* ---------- no computador: videos.js e posts.js ---------- */
+
+let textoLido = "";
+const carregar = (arquivo, nome) => new Promise((ok) => {
+  delete window[nome];
+  const s = el("script", { src: arquivo + "?" + Date.now() });
+  s.onload = () => { s.remove(); ok({ achou: true, dados: window[nome] }); };
+  s.onerror = () => { s.remove(); ok({ achou: false }); };
+  document.head.append(s);
+});
+let volta = 0;
+async function ler() {
+  const v = await carregar("videos.js", "QUADRO");
+  // posts.js pode não existir, e cada tentativa suja o registro do navegador: tenta com menos pressa.
+  const p = volta++ % 5 === 0 ? await carregar("posts.js", "POSTS") : null;
+  if (!v.achou) return avisar("Não achei o videos.js ao lado desta tela. Os dois arquivos precisam ficar na mesma pasta.");
+  if (!v.dados || !Array.isArray(v.dados.videos)) return avisar("Não consegui ler o videos.js: há um erro de escrita nele. Peça à sua IA para conferir o arquivo.");
+  avisar("");
+  if (p && (!p.achou || (p.dados && Array.isArray(p.dados.contas)))) redes = p.dados || null;
+  const agora = JSON.stringify([v.dados, redes]);
+  if (agora === textoLido) return;
+  textoLido = agora; plano = v.dados;
+  mudar();
+}
+
+/* ---------- no site: dados.bin e capas.bin, abertos com a senha ---------- */
+
+const GUARDA = "quadro-de-videos:" + SITE, VOLTAS = 600000;
+const cofre = { ler() { try { return localStorage.getItem(GUARDA); } catch { return null; } }, por(s) { try { localStorage.setItem(GUARDA, s); } catch { /* navegação privada: vale até fechar */ } }, tirar() { try { localStorage.removeItem(GUARDA); } catch { /* nada guardado */ } } };
+const chaves = new Map(), versao = {};
+class SenhaErrada extends Error {}
+async function chaveDaSenha(senha, sal) {
+  const nome = senha + "|" + sal.join();
+  if (!chaves.has(nome)) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(senha.normalize("NFKC")), "PBKDF2", false, ["deriveKey"]);
+    chaves.set(nome, await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: sal, iterations: VOLTAS }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]));
+  }
+  return chaves.get(nome);
+}
+/** Devolve null quando o arquivo é o mesmo da última leitura. */
+async function buscar(arquivo, senha) {
+  let r;
+  try { r = await fetch(SITE + arquivo, { cache: "no-cache", credentials: "same-origin" }); } catch { throw new Error("Sem internet ou o site não respondeu. Tento de novo sozinho."); }
+  if (!r.ok) throw new Error("O site não entregou o arquivo " + arquivo + " (erro " + r.status + "). Peça à sua IA para conferir a publicação.");
+  const b = new Uint8Array(await r.arrayBuffer());
+  if (b.length < 50 || String.fromCharCode(...b.subarray(0, 4)) !== "QDV1") throw new Error("O site entregou outra coisa no lugar de " + arquivo + ". Peça à sua IA para conferir a publicação.");
+  const iv = b.slice(20, 32);
+  if (versao[arquivo] === iv.join()) return null;
+  const chave = await chaveDaSenha(senha, b.slice(4, 20));
+  let aberto;
+  try { aberto = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, chave, b.slice(32)); } catch { throw new SenhaErrada(); }
+  const dados = JSON.parse(await new Response(new Blob([aberto]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+  versao[arquivo] = iv.join();
+  return dados;
+}
+let lendo = false, ultima = 0;
+async function lerSite(senha) {
+  if (lendo) return;
+  lendo = true;
+  try {
+    const d = await buscar("dados.bin", senha);
+    if (d) {
+      if (!d.quadro || !Array.isArray(d.quadro.videos)) throw new Error("Os dados do quadro vieram incompletos. Peça à sua IA para montar o site de novo.");
+      plano = d.quadro; redes = d.posts && Array.isArray(d.posts.contas) ? d.posts : null;
+    }
+    ultima = Date.now();
+    avisar("");
+    if (d) mudar();
+    // As capas pesam mais e mudam menos: vêm depois, e a falta delas não segura o quadro.
+    try { const c = await buscar("capas.bin", senha); if (c && c.capas) { imagens = c.capas; mudar(); } } catch { /* fica a letra no lugar da capa */ }
+  } finally { lendo = false; }
+}
+function sair() { cofre.tirar(); location.reload(); }
+function pedirSenha(recado) {
+  const senha = el("input", { type: "password", id: "senha", name: "password", autocomplete: "current-password", required: true, autocapitalize: "none", spellcheck: false });
+  const erro = el("p", { className: "ruim", role: "alert" }, recado), botao = el("button", { type: "submit", className: "bt vai" }, "Abrir");
+  const ver = el("input", { type: "checkbox", onchange: () => { senha.type = ver.checked ? "text" : "password"; } });
+  tela.replaceChildren(el("form", { className: "entrada", onsubmit: async (e) => {
+    e.preventDefault();
+    if (botao.disabled) return;
+    botao.disabled = true; botao.textContent = "Abrindo"; erro.textContent = "";
+    const s = senha.value.trim();
+    try { await lerSite(s); cofre.por(s); ligarSite(s); } catch (x) {
+      erro.textContent = x instanceof SenhaErrada ? "Senha errada. Confira e tente de novo." : x.message;
+      botao.disabled = false; botao.textContent = "Abrir"; senha.focus(); senha.select();
+    }
+  } }, el("h1", {}, "Quadro de vídeos"), el("p", { className: "leve" }, "Este quadro é particular."),
+    el("input", { type: "text", name: "username", autocomplete: "username", value: "quadro de vídeos", hidden: true }),
+    el("label", { htmlFor: "senha" }, "Senha"), senha, el("label", { className: "ver" }, ver, "Mostrar a senha"), erro, botao));
+  senha.focus();
+}
+let relogio;
+function ligarSite(senha) {
+  const reler = () => lerSite(senha).catch((x) => { if (x instanceof SenhaErrada) { cofre.tirar(); clearInterval(relogio); location.reload(); } else avisar(x.message); });
+  relogio = setInterval(() => { if (!document.hidden) reler(); }, 5 * 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ultima > 5 * 60000) reler(); });
+}
+async function comecarSite() {
+  if (!window.crypto || !crypto.subtle) return tela.replaceChildren(el("p", {}, "Abra este endereço com https:// no começo. Sem isso o navegador não consegue abrir o cofre com a senha."));
+  if (typeof DecompressionStream === "undefined") return tela.replaceChildren(el("p", {}, "Este navegador é antigo demais para abrir o quadro. Atualize e tente de novo."));
+  const guardada = cofre.ler();
+  if (!guardada) return pedirSenha("");
+  try { await lerSite(guardada); ligarSite(guardada); } catch (x) {
+    if (x instanceof SenhaErrada) { cofre.tirar(); return pedirSenha("A senha do quadro mudou. Digite a nova."); }
+    avisar(x.message);
+    setTimeout(() => { avisar(""); comecarSite(); }, 30000);
+  }
+}
+
+if (SITE) comecarSite();
+else { ler(); setInterval(ler, 4000); }
+setInterval(() => { if (plano && !janela.open) desenhar(); }, 60000);
+</script>
+</body>
+</html>
