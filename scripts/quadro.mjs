@@ -7,42 +7,46 @@
 //   node quadro.mjs segredos <pasta-do-quadro> [redes]  manda a senha ao GitHub do site, sem mostrar; com "redes", manda as chaves também
 //   node quadro.mjs nuvem <pasta-do-quadro-no-site>  usado pelo GitHub: relê as redes e grava de novo com senha
 //
-// As chaves ficam em ~/.quadro-de-videos/segredos.env, fora da pasta dos vídeos e do site. Nada é publicado em rede social.
+//   Postar (guias/postar.md). O código fica em postar.mjs, que nunca vai para o GitHub do site:
+//   node quadro.mjs conectar youtube | contas | pedir | autorizar | postar | situacao | cancelar | responder | recomecar
+//
+// As chaves ficam em ~/.quadro-de-videos/segredos.env, fora da pasta dos vídeos e do site. Este arquivo só lê as redes.
 import { createCipheriv, createDecipheriv, createHash, pbkdf2Sync, randomBytes, randomInt } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
-const SEGREDOS = path.join(process.env.QUADRO_CASA || path.join(homedir(), ".quadro-de-videos"), "segredos.env");
+export const CASA = process.env.QUADRO_CASA || path.join(homedir(), ".quadro-de-videos");
+export const SEGREDOS = path.join(CASA, "segredos.env");
 const DIA = 864e5, DIAS_GUARDADOS = 90, POSTS_COM_CAPA = 60, PUBLICADOS_COM_CAPA = 12, CAPA_MAXIMA = 1.5e6;
 const META = "https://graph.facebook.com/v25.0", INSTAGRAM = "https://graph.instagram.com/v25.0";
 const NAVEGADOR = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36", "Accept-Language": "pt-BR,pt;q=0.9", Cookie: "SOCS=CAI" };
 
-class Aviso extends Error {}
-const parar = (m) => { throw new Aviso(m); };
+export class Aviso extends Error {}
+export const parar = (m) => { throw new Aviso(m); };
 
 // ---------------------------------------------------------------- arquivos
 
-const lerJson = (f, padrao) => {
+export const lerJson = (f, padrao) => {
   if (!existsSync(f)) return padrao;
   try { return JSON.parse(readFileSync(f, "utf8").replace(/^\uFEFF/, "")); } catch (e) { return parar(`${path.basename(f)} tem um erro de escrita: ${e.message}`); }
 };
 /** videos.js e posts.js são "window.NOME = {json};": lidos como JSON, nunca executados. */
-function lerJs(f, nome) {
+export function lerJs(f, nome) {
   if (!existsSync(f)) return null;
   const m = new RegExp(`window\\.${nome}\\s*=\\s*([\\s\\S]*?);?\\s*$`).exec(readFileSync(f, "utf8"));
   try { return JSON.parse(m[1]); } catch { return parar(`${path.basename(f)} não está no formato certo. Confira se depois de "window.${nome} =" vem JSON válido.`); }
 }
 /** Troca o arquivo de uma vez: quem lê no meio da gravação nunca pega metade. */
-function gravar(f, conteudo, opcoes) {
+export function gravar(f, conteudo, opcoes) {
   writeFileSync(`${f}.novo`, conteudo, opcoes);
   renameSync(`${f}.novo`, f);
 }
-function lerSegredos() {
+export function lerSegredos() {
   const r = {};
   if (existsSync(SEGREDOS)) for (const l of readFileSync(SEGREDOS, "utf8").split(/\r?\n/)) {
     const m = /^\s*([A-Z_]+)\s*=\s*["']?(.*?)["']?\s*$/.exec(l);
@@ -52,7 +56,7 @@ function lerSegredos() {
   for (const k of ["QUADRO_SENHA", "INSTAGRAM_TOKEN", "META_TOKEN"]) if (process.env[k]) r[k] = process.env[k].trim();
   return r;
 }
-function guardarSegredo(nome, valor) {
+export function guardarSegredo(nome, valor) {
   mkdirSync(path.dirname(SEGREDOS), { recursive: true, mode: 0o700 });
   const linhas = existsSync(SEGREDOS) ? readFileSync(SEGREDOS, "utf8").replace(/\s+$/, "").split(/\r?\n/) : [];
   const dele = (l) => new RegExp(`^\\s*${nome}\\s*=`).test(l), onde = linhas.findIndex(dele);
@@ -113,15 +117,26 @@ async function pedir(url, opcoes = {}) {
       if (r.status >= 500 && vez < 3) throw new Error(`HTTP ${r.status}`);
       return r;
     } catch (e) {
-      // A mensagem de erro do fetch pode trazer o endereço, e o endereço da Meta leva a chave.
+      // A mensagem de erro do fetch pode trazer o endereço, e o da renovação do Instagram leva a chave.
       if (vez >= 3) throw new Error(e.name === "TimeoutError" ? "a rede demorou demais" : "sem resposta da rede");
       await new Promise((ok) => setTimeout(ok, vez * 800));
     }
   }
 }
-const semChave = (t) => String(t).replace(/[\w-]{40,}/g, "…");
-async function daMeta(url) {
-  const r = await pedir(url), j = await r.json().catch(() => null);
+/** Tira de qualquer mensagem as chaves guardadas e tudo que tenha cara de chave. */
+export const semChave = (t) => {
+  let r = String(t);
+  for (const v of Object.values(lerSegredos())) for (const x of v.split(",")) if (x.trim().length > 7) r = r.replaceAll(x.trim(), "…");
+  return r.replace(/[\w-]{40,}/g, "…");
+};
+const chaveVencida = () => Object.assign(new Error("a chave não serve"), { codigo: 190 });
+/** A chave vai no cabeçalho, nunca no endereço, e um desvio para outro lugar não é seguido: ele levaria a chave junto. */
+async function daMeta(endereco, campos, token) {
+  // Letra que não cabe no cabeçalho: não é uma chave da Meta.
+  if (/[^\x21-\x7e]/.test(token ?? "")) throw chaveVencida();
+  const r = await pedir(`${endereco}?${new URLSearchParams(campos)}`, { redirect: "manual", ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}) });
+  if (r.status >= 300 && r.status < 400) throw new Error("a Meta mandou para outro endereço, então parei");
+  const j = await r.json().catch(() => null);
   if (!j) throw new Error(r.ok ? "a Meta respondeu algo que eu não entendi" : `HTTP ${r.status}`);
   if (j.error || !r.ok) {
     const c = j.error?.code;
@@ -187,7 +202,7 @@ async function doTikTok(conta) {
 const viewsDe = (i) => numero(i?.data?.[0]?.values?.[0]?.value ?? i?.data?.[0]?.total_value?.value);
 async function lerInstagram(base, id, token, conta) {
   const campos = "id,caption,timestamp,permalink,media_type,thumbnail_url";
-  const pegar = (extra) => daMeta(`${base}/${id}/media?${new URLSearchParams({ fields: campos + extra, limit: "50", access_token: token })}`);
+  const pegar = (extra) => daMeta(`${base}/${id}/media`, { fields: campos + extra, limit: "50" }, token);
   let lista;
   try { lista = await pegar(",insights.metric(views)"); } catch (e) {
     if (e.codigo === 190) throw e;
@@ -196,7 +211,7 @@ async function lerInstagram(base, id, token, conta) {
     let falhas = 0;
     for (const p of lista.data ?? []) {
       if (p.media_type !== "VIDEO" || falhas > 2) continue;
-      try { p.insights = await daMeta(`${base}/${p.id}/insights?${new URLSearchParams({ metric: "views", access_token: token })}`); falhas = 0; } catch { falhas++; }
+      try { p.insights = await daMeta(`${base}/${p.id}/insights`, { metric: "views" }, token); falhas = 0; } catch { falhas++; }
     }
   }
   const posts = (lista.data ?? []).filter((p) => p.media_type === "VIDEO").map((p) => ({ id: String(p.id), titulo: tituloDoPost(p.caption), em: new Date(p.timestamp).toISOString(), link: p.permalink ?? null, views: viewsDe(p.insights), imagem: p.thumbnail_url ?? null }));
@@ -204,38 +219,44 @@ async function lerInstagram(base, id, token, conta) {
 }
 /** Chave do "login do Instagram": uma por conta, criada no painel da Meta. Vale 60 dias e é renovada aqui. */
 async function doInstagram(token, renovar) {
-  const eu = await daMeta(`${INSTAGRAM}/me?${new URLSearchParams({ fields: "user_id,username,followers_count", access_token: token })}`);
+  const eu = await daMeta(`${INSTAGRAM}/me`, { fields: "user_id,username,followers_count" }, token);
   const conta = await lerInstagram(INSTAGRAM, "me", token, eu);
   if (renovar) {
-    try { renovar((await daMeta(`https://graph.instagram.com/refresh_access_token?${new URLSearchParams({ grant_type: "ig_refresh_token", access_token: token })}`)).access_token); } catch { /* chave com menos de 24 horas ainda não renova */ }
+    // Única chamada com a própria chave no endereço: a Meta só documenta a renovação assim, com access_token obrigatório ali.
+    // https://developers.facebook.com/docs/instagram-platform/reference/refresh_access_token
+    try { renovar((await daMeta("https://graph.instagram.com/refresh_access_token", { grant_type: "ig_refresh_token", access_token: token })).access_token); } catch { /* chave com menos de 24 horas ainda não renova */ }
   }
   return [conta];
+}
+/** Só vira link o que é mesmo do facebook.com. A Meta costuma mandar só o fim do endereço. */
+export function linkDoFacebook(u) {
+  try { const l = new URL(u, "https://www.facebook.com"); return u && l.protocol === "https:" && !l.port && !l.username && /(^|\.)facebook\.com$/.test(l.hostname) ? l.href : null; } catch { return null; }
 }
 const falha = (e) => (e.codigo === 190 ? { estado: "chave", motivo: "a chave venceu ou foi cancelada" } : { estado: "falhou", motivo: e.message });
 const DA_PAGINA = "id,name,followers_count,instagram_business_account{id,username,followers_count}";
 /** Chave do Facebook: a de uma Página (não vence) ou a da pessoa (60 dias, lê todas as Páginas). Traz junto o Instagram ligado a elas. */
 async function daPaginaDoFacebook(token) {
   let paginas;
-  try { paginas = (await daMeta(`${META}/me/accounts?${new URLSearchParams({ fields: DA_PAGINA + ",access_token", limit: "50", access_token: token })}`)).data ?? []; } catch (e) {
+  try { paginas = (await daMeta(`${META}/me/accounts`, { fields: DA_PAGINA + ",access_token", limit: "50" }, token)).data ?? []; } catch (e) {
     // Código 100: "accounts" não existe quando a chave já é da própria Página.
     if (e.codigo !== 100) throw e;
-    paginas = [{ ...(await daMeta(`${META}/me?${new URLSearchParams({ fields: DA_PAGINA, access_token: token })}`)), access_token: token }];
+    paginas = [{ ...(await daMeta(`${META}/me`, { fields: DA_PAGINA }, token)), access_token: token }];
   }
   if (!paginas.length) throw new Error("a chave não dá acesso a nenhuma Página");
   const contas = [];
   for (const p of paginas) {
     const base = { rede: "facebook", conta: p.name, link: `https://www.facebook.com/${p.id}`, seguidores: numero(p.followers_count), posts: [] };
     try {
-      const l = await daMeta(`${META}/${p.id}/video_reels?${new URLSearchParams({ fields: "id,description,created_time,permalink_url,views,picture", limit: "50", access_token: p.access_token ?? "" })}`);
-      contas.push({ ...base, posts: (l.data ?? []).map((v) => ({ id: String(v.id), titulo: tituloDoPost(v.description), em: new Date(v.created_time).toISOString(), link: v.permalink_url ? new URL(v.permalink_url, "https://www.facebook.com").href : null, views: numero(v.views), imagem: v.picture ?? null })) });
+      const l = await daMeta(`${META}/${p.id}/video_reels`, { fields: "id,description,created_time,permalink_url,views,picture", limit: "50" }, p.access_token);
+      contas.push({ ...base, posts: (l.data ?? []).map((v) => ({ id: String(v.id), titulo: tituloDoPost(v.description), em: new Date(v.created_time).toISOString(), link: linkDoFacebook(v.permalink_url), views: numero(v.views), imagem: v.picture ?? null })) });
     } catch (e) { contas.push({ ...base, ...falha(e) }); }
     const ig = p.instagram_business_account;
-    if (ig) try { contas.push(await lerInstagram(META, ig.id, p.access_token ?? "", ig)); } catch (e) { contas.push({ rede: "instagram", conta: "@" + ig.username, link: `https://www.instagram.com/${ig.username}/`, seguidores: numero(ig.followers_count), posts: [], ...falha(e) }); }
+    if (ig) try { contas.push(await lerInstagram(META, ig.id, p.access_token, ig)); } catch (e) { contas.push({ rede: "instagram", conta: "@" + ig.username, link: `https://www.instagram.com/${ig.username}/`, seguidores: numero(ig.followers_count), posts: [], ...falha(e) }); }
   }
   return contas;
 }
 
-const lista = (v) => (Array.isArray(v) ? v : v ? [v] : []).map((x) => String(x).trim()).filter(Boolean);
+export const lista = (v) => (Array.isArray(v) ? v : v ? [v] : []).map((x) => String(x).trim()).filter(Boolean);
 
 const nomeDaConta = (c) => `${c.rede}:${c.conta.toLowerCase()}`;
 const leu = (c) => c.estado === "ok" || c.estado === "sem_views";
@@ -276,7 +297,9 @@ async function lerRedes(redes, antes, guardarCapa, naNuvem) {
   for (const c of lista(redes.tiktok)) await tentar("tiktok", "@" + arroba(c), () => doTikTok(c), (x) => x.rede === "tiktok" && x.conta.toLowerCase() === "@" + arroba(c).toLowerCase());
   const tokens = lista(s.INSTAGRAM_TOKEN?.split(","));
   for (const [i, t] of tokens.entries()) await tentar("instagram", "conta da chave " + (i + 1), () => doInstagram(t, naNuvem ? null : (novo) => { if (novo && novo !== t) { tokens[i] = novo; guardarSegredo("INSTAGRAM_TOKEN", tokens.join(",")); } }), (x) => x.rede === "instagram");
-  if (s.META_TOKEN) await tentar("facebook", "Página da chave", () => daPaginaDoFacebook(s.META_TOKEN), (x) => x.rede === "facebook" || x.rede === "instagram");
+  // Quem só tem a chave de postar usa a mesma para ler, mas apenas neste computador.
+  const meta = s.META_TOKEN ?? (naNuvem ? undefined : s.POSTAR_META_TOKEN);
+  if (meta) await tentar("facebook", "Página da chave", () => daPaginaDoFacebook(meta), (x) => x.rede === "facebook" || x.rede === "instagram");
   // Sem a chave no GitHub, o Instagram e o Facebook do site ficam com a última leitura feita no computador.
   if (naNuvem) lidas.push(...velhas.filter((c) => (c.rede === "instagram" && !tokens.length && !s.META_TOKEN) || (c.rede === "facebook" && !s.META_TOKEN)));
   // A mesma conta pode vir por duas chaves: vale a leitura que deu certo.
@@ -335,13 +358,13 @@ const comoTexto = (f) => {
 
 // ---------------------------------------------------------------- comandos
 
-function abrirQuadro(pasta) {
+export function abrirQuadro(pasta) {
   if (!pasta) parar("Falta dizer a pasta do quadro.");
   const p = path.resolve(pasta);
   if (!existsSync(path.join(p, "videos.js"))) parar(`Não achei videos.js em ${p}. Monte o quadro antes.`);
   return p;
 }
-const lerConfig = (p) => lerJson(path.join(p, "config.json"), {});
+export const lerConfig = (p) => lerJson(path.join(p, "config.json"), {});
 const contar = (posts) => {
   for (const c of posts.contas) {
     const v = c.posts.filter((p) => p.views !== null);
@@ -349,11 +372,11 @@ const contar = (posts) => {
   }
 };
 
-async function redes(pasta) {
+export async function redes(pasta) {
   const p = abrirQuadro(pasta), config = lerConfig(p);
   config.redes ??= {};
   const s = lerSegredos();
-  if (!lista(config.redes.youtube).length && !lista(config.redes.tiktok).length && !s.INSTAGRAM_TOKEN && !s.META_TOKEN) parar('Nenhuma rede ligada. Escreva em config.json, por exemplo: { "redes": { "youtube": ["@canal"], "tiktok": ["@perfil"] } }');
+  if (!lista(config.redes.youtube).length && !lista(config.redes.tiktok).length && !s.INSTAGRAM_TOKEN && !s.META_TOKEN && !s.POSTAR_META_TOKEN) parar('Nenhuma rede ligada. Escreva em config.json, por exemplo: { "redes": { "youtube": ["@canal"], "tiktok": ["@perfil"] } }');
   const posts = await lerRedes(config.redes, lerJs(path.join(p, "posts.js"), "POSTS"), guardarNaPasta(p), false);
   gravar(path.join(p, "posts.js"), `window.POSTS = ${JSON.stringify(posts, null, 1)};\n`);
   gravar(path.join(p, "config.json"), JSON.stringify(config, null, 2) + "\n");
@@ -361,7 +384,9 @@ async function redes(pasta) {
 }
 
 /** O que sobe é só o que a tela mostra: campo que não está aqui fica no computador, e o caminho do vídeo vira só o nome dele. */
-const CAMPOS = ["titulo", "etapa", "data", "redes", "canal", "nota", "legenda", "link", "arquivo"];
+const CAMPOS = ["titulo", "etapa", "data", "redes", "canal", "nota", "legenda", "legendas", "saiu_em", "link", "arquivo"];
+/** Do que a skill posta, sobe só o que aparece no cartão: nem código, nem a frase do sim, nem o número da conta. */
+const DO_ENVIO = ["rede", "conta", "estado", "quando", "saiu_em", "link", "motivo"];
 const CAPA_DE_POST = /^capas\/[\w-]+\.(jpg|png|webp)$/;
 function pacote(p, posts) {
   const q = lerJs(path.join(p, "videos.js"), "QUADRO"), capas = {};
@@ -370,6 +395,7 @@ function pacote(p, posts) {
   const local = (c) => { if (!c || web(c)) return null; try { const f = /^file:/i.test(c) ? fileURLToPath(c) : path.resolve(p, String(c)); return existsSync(f) && statSync(f).isFile() ? f : null; } catch { return null; } };
   const lista = q.videos.filter((v) => v && typeof v === "object"), saidos = lista.filter((v) => v.etapa === "publicado").sort((a, b) => (String(a.data ?? "") < String(b.data ?? "") ? 1 : -1));
   const semVez = new Set(saidos.slice(PUBLICADOS_COM_CAPA));
+  const envios = lerJs(path.join(p, "envios.js"), "ENVIOS");
   let semCapa = 0;
   const videos = lista.map((v) => {
     const n = Object.fromEntries(CAMPOS.filter((c) => c in v).map((c) => [c, v[c]])), origem = semVez.has(v) ? null : local(v.capa) ?? local(v.arquivo);
@@ -381,12 +407,14 @@ function pacote(p, posts) {
       const texto = ok ? comoTexto(f) : imagem ? comoTexto(origem) : null;
       if (texto) { capas[nome] = texto; n.capa = nome; } else semCapa++;
     }
+    const dele = (envios?.envios ?? []).filter((e) => v.arquivo && e.arquivo === String(v.arquivo));
+    if (dele.length) n.envios = dele.map((e) => Object.fromEntries(DO_ENVIO.filter((c) => c in e).map((c) => [c, e[c]])));
     if (v.arquivo && !web(v.arquivo)) n.arquivo = String(v.arquivo).split(/[\\/]/).pop();
     return n;
   });
   for (const c of posts?.contas ?? []) for (const x of c.posts) if (CAPA_DE_POST.test(x.capa ?? "") && !capas[x.capa]) { const t = comoTexto(path.join(p, x.capa)); if (t) capas[x.capa] = t; }
   if (semCapa) console.log(`${semCapa} vídeos vão sem capa${temFfmpeg() ? "" : ": instale o ffmpeg se quiser as capas no site"}.`);
-  return { quadro: { nome: q.nome, horarios: q.horarios, videos }, posts, capas };
+  return { quadro: { nome: q.nome, horarios: q.horarios, ...(envios ? { postar: envios.redes } : {}), videos }, posts, capas };
 }
 /** Ficam só as capas do plano e as dos posts mais novos: o resto pesaria no celular à toa. */
 function capasEmUso({ quadro, posts, capas }) {
@@ -432,8 +460,20 @@ function automatico(pasta) {
   console.log(`Pronto em ${raiz}/.github. Falta guardar QUADRO_SENHA nos segredos do repositório e publicar.`);
 }
 
+/** Pergunta à rede, só lendo, se a chave também consegue postar. Sem resposta clara, vale como "não sei", e não sai daqui. */
+async function podePostar(nome, token) {
+  if (nome === "META_TOKEN") {
+    // A chave a examinar é um campo da pergunta (input_token): https://developers.facebook.com/docs/graph-api/reference/debug_token
+    const d = (await daMeta(`${META}/debug_token`, { input_token: token }, token)).data;
+    if (!Array.isArray(d?.scopes)) throw new Error("a Meta não disse as permissões");
+    return d.scopes.some((x) => /^(pages_manage_posts|instagram(_business)?_content_publish|publish_video)$/.test(x));
+  }
+  const eu = await daMeta(`${INSTAGRAM}/me`, { fields: "user_id" }, token);
+  // Este endereço só responde para chave com permissão de publicar.
+  try { await daMeta(`${INSTAGRAM}/${eu.user_id}/content_publishing_limit`, {}, token); return true; } catch (e) { if ([10, 200].includes(e.codigo)) return false; throw e; }
+}
 /** O gh recebe cada valor pela entrada dele: nada passa pela conversa nem pela lista de programas abertos. */
-function segredos(pasta, extra) {
+async function segredos(pasta, extra) {
   const p = abrirQuadro(pasta), s = lerConfig(p).site ?? {};
   if (!s.pasta || !existsSync(path.join(s.pasta, "dados.bin"))) parar("Rode o comando site antes.");
   const gh = (a, input) => spawnSync("gh", a, { cwd: s.pasta, input, encoding: "utf8", timeout: 60_000 });
@@ -441,7 +481,17 @@ function segredos(pasta, extra) {
   if (repo.error) parar("Falta o programa do GitHub (gh): https://cli.github.com");
   if (repo.status !== 0) parar("Não achei o repositório do site no GitHub. Confira se o gh está conectado (gh auth status) e se o projeto tem um endereço no GitHub.");
   const dono = repo.stdout.trim(), valores = { QUADRO_SENHA: senhaDoQuadro() }, guardados = lerSegredos();
-  if (extra === "redes") for (const k of ["INSTAGRAM_TOKEN", "META_TOKEN"]) if (guardados[k]) valores[k] = guardados[k];
+  if (extra === "redes") for (const k of ["INSTAGRAM_TOKEN", "META_TOKEN"]) if (guardados[k]) {
+    // Chave que posta não sai do computador: quem abrisse o GitHub do site postaria no lugar da pessoa.
+    const dePostar = Object.entries(guardados).filter(([n]) => n.startsWith("POSTAR_")).map(([, v]) => v);
+    for (const t of lista(guardados[k].split(","))) {
+      if (dePostar.includes(t)) parar(`A chave em ${k} é a mesma de postar. Ela não vai para o GitHub. Crie uma só de leitura (guias/redes.md) e ponha em ${k}.`);
+      let posta;
+      try { posta = await podePostar(k, t); } catch (e) { parar(`Não consegui confirmar que a chave em ${k} é só de leitura (${semChave(e.message)}). Por segurança ela não foi para o GitHub.`); }
+      if (posta) parar(`A chave em ${k} tem permissão de postar. Ela não vai para o GitHub. Crie outra só com as permissões de leitura (guias/redes.md) e ponha em ${k}.`);
+    }
+    valores[k] = guardados[k];
+  }
   for (const [k, v] of Object.entries(valores)) if (gh(["secret", "set", k, "--repo", dono], v).status !== 0) parar(`O GitHub não aceitou ${k} em ${dono}.`);
   console.log(`Guardado em ${dono}: ${Object.keys(valores).join(", ")}.`);
 }
@@ -463,16 +513,24 @@ async function nuvem(pasta) {
   console.log(`${posts.contas.length} contas lidas, ${posts.contas.filter((c) => c.estado !== "ok").length} com problema.`);
 }
 
+/** Postar mora em outro arquivo, que o comando "automatico" não copia: o GitHub do site não tem nem o código. */
+const DE_POSTAR = ["conectar", "contas", "pedir", "autorizar", "postar", "situacao", "cancelar", "responder", "recomecar"];
 const COMANDOS = { redes, site, automatico, segredos, nuvem };
+for (const c of DE_POSTAR) COMANDOS[c] = async (...a) => {
+  const f = path.join(AQUI, "postar.mjs");
+  if (!existsSync(f)) parar("Aqui não dá para postar: isso só funciona no computador da pessoa.");
+  return (await import(pathToFileURL(f).href)).COMANDOS[c](...a);
+};
 // A pasta de skills pode ser um atalho para outra: compara o caminho de verdade.
 if (process.argv[1] && existsSync(process.argv[1]) && realpathSync.native(process.argv[1]) === realpathSync.native(fileURLToPath(import.meta.url))) {
-  const [nome, pasta, extra] = process.argv.slice(2);
-  try {
+  // Sem "await" aqui fora: postar.mjs importa este arquivo, e um esperaria o outro para sempre.
+  const [nome, ...resto] = process.argv.slice(2);
+  (async () => { try {
     if (+process.versions.node.split(".")[0] < 20) parar("Precisa do Node 20 ou mais novo: https://nodejs.org");
-    if (!COMANDOS[nome]) parar(`Comandos: ${Object.keys(COMANDOS).join(", ")}.`);
-    await COMANDOS[nome](pasta, extra);
+    if (!Object.hasOwn(COMANDOS, nome ?? "")) parar(`Comandos: ${Object.keys(COMANDOS).join(", ")}.`);
+    await COMANDOS[nome](...resto);
   } catch (e) {
     console.error(e instanceof Aviso ? e.message : `Não deu certo: ${semChave(e.message)}`);
     process.exitCode = 1;
-  }
+  } })();
 }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quadro de vídeos</title>
 <!-- Quadro de vídeos, skill grátis de astini.ai. Licença MIT.
-     No computador: os dados vêm de videos.js (plano) e posts.js (redes), nesta mesma pasta.
+     No computador: os dados vêm de videos.js (plano), posts.js (redes) e envios.js (o que a skill posta), nesta mesma pasta.
      No site: vêm de dados.bin e capas.bin, trancados com senha. -->
 <style>
 :root {
@@ -59,6 +59,11 @@ a:hover { text-decoration-color: var(--ac); }
 .rede.falta { background: transparent; color: var(--mu); box-shadow: inset 0 0 0 1.5px var(--mu); }
 .nome { font-size: .92rem; line-height: 1.3; color: var(--tx2); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .views { font-weight: 700; }
+.selo { justify-self: start; border-radius: 999px; padding: 1px 10px; font-size: .85rem; font-weight: 700; background: var(--bg3); color: var(--tx); }
+.selo.saindo { background: var(--ac); color: var(--ac-d); }
+.selo.saindo::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: currentColor; animation: pulsa 1.1s ease-in-out infinite alternate; }
+@keyframes pulsa { from { opacity: 1; } to { opacity: .25; } }
+.no-ar > .total { color: var(--mu); margin-top: 6px; }
 .livre { display: grid; gap: 8px; align-content: start; }
 .livre b { color: var(--mu); }
 .livre span { aspect-ratio: 9 / 16; border: 2px dashed var(--bg3); border-radius: 8px; display: grid; place-items: center; color: var(--mu); font-size: .9rem; }
@@ -92,6 +97,7 @@ section > h2 span { color: var(--mu); font-weight: 600; margin-left: 4px; }
 .no-ar ol { padding: 14px 4px 12px; margin-inline: -4px; }
 
 .bt { display: inline-block; background: transparent; border: 1px solid rgba(190, 220, 230, .3); border-radius: 999px; padding: 8px 18px; min-height: 42px; font-weight: 600; }
+a.bt { text-decoration: none; }
 .bt:hover { border-color: var(--ac); }
 .bt.vai { background: var(--ac); border-color: var(--ac); color: var(--ac-d); }
 .bt.vai:hover { background: #ffdf73; }
@@ -110,6 +116,8 @@ dialog::backdrop { background: rgba(4, 12, 16, .78); }
 .aberto li { display: flex; gap: 12px; align-items: center; }
 .aberto li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .aberto li small { display: block; font-size: .9rem; color: var(--mu); }
+.aberto li small.ruim { color: var(--ruim); }
+.aberto li .acoes { margin-top: 6px; }
 .legenda { white-space: pre-line; color: var(--tx2); max-height: 240px; overflow-y: auto; font-size: .95rem; }
 .acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 input { background: rgba(190, 220, 230, .07); border: 1px solid rgba(190, 220, 230, .3); border-radius: 10px; padding: 9px 12px; min-height: 42px; max-width: 100%; }
@@ -134,7 +142,7 @@ input { background: rgba(190, 220, 230, .07); border: 1px solid rgba(190, 220, 2
   .aberto .parada { width: auto; max-width: 100%; margin: 0 auto; }
 }
 ::view-transition-group(*) { animation-duration: .6s; }
-@media (prefers-reduced-motion: reduce) { .saida::after { animation: none; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .saida::after, .selo.saindo::before { animation: none; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 </style>
 </head>
 <body>
@@ -152,10 +160,14 @@ const COLUNAS = [
 const ETAPAS = ["fila", "producao", "aprovar", "pronto", "agendado", "publicado"];
 const REDES = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
 const DIAS = 7, HORA = 36e5, DIA = 24 * HORA, NO_AR = 12;
+/* O que a skill posta sozinha, com o sim da pessoa. Sem envios.js nada disto aparece. */
+const ESTADOS = ["autorizado", "enviando", "publicando", "processando", "agendado_la", "saiu", "erro", "duvida", "atrasou", "anulado"];
+const SAINDO = ["enviando", "publicando", "processando"], ESPERANDO = ["autorizado", "agendado_la"], ATRASO = 2 * 36e5;
+const ENVIAR = { instagram: "https://www.instagram.com/", facebook: "https://www.facebook.com/reels/create", youtube: "https://www.youtube.com/upload", tiktok: "https://www.tiktok.com/tiktokstudio/upload" };
 /** Vazio no computador; no site, o endereço da pasta do quadro. */
 const SITE = document.documentElement.dataset.site || "";
 const tela = document.getElementById("tela"), aviso = document.getElementById("aviso"), janela = document.getElementById("janela");
-let plano = null, redes = null, imagens = {}, desenhado = "", abertas = new Set();
+let plano = null, redes = null, envio = null, imagens = {}, desenhado = "", abertas = new Set();
 
 /* Todo texto entra como texto, nunca como HTML: o nome de um arquivo ou a legenda de um post não vira código. */
 function el(tag, props, ...filhos) {
@@ -212,7 +224,7 @@ const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* ---------- plano ---------- */
 
-function lerPlano(q, agora) {
+function lerPlano(q, agora, env) {
   const vistos = new Map();
   return objetos(q.videos).map((v) => {
     const i = instante(v.data);
@@ -224,9 +236,11 @@ function lerPlano(q, agora) {
     const arquivo = texto(v.arquivo), titulo = texto(v.titulo) || arquivo.split(/[\\/]/).pop() || "Vídeo sem título";
     const base = arquivo || titulo, n = (vistos.get(base) || 0) + 1;
     vistos.set(base, n);
-    return { id: base + "|" + n, titulo, etapa, nota, urgente, passou, i, arquivo, src: SITE ? null : endereco(v.arquivo), capa: capaDoPlano(v.capa), canal: texto(v.canal), redes: lista(v.redes), legenda: texto(v.legenda), link: linkWeb(v.link), posts: [] };
+    return { id: base + "|" + n, titulo, etapa, nota, urgente, passou, i, arquivo, src: SITE ? null : endereco(v.arquivo), capa: capaDoPlano(v.capa), canal: texto(v.canal), redes: lista(v.redes), legenda: texto(v.legenda), link: linkWeb(v.link), posts: [], envios: lerEnvios(SITE ? v.envios : objetos(env && env.envios).filter((e) => arquivo && texto(e.arquivo) === arquivo)), feitas: lista(v.saiu_em).map(redeDe).filter(Boolean), legendas: v.legendas && typeof v.legendas === "object" ? v.legendas : {}, falta: [], problemas: [] };
   });
 }
+
+const lerEnvios = (l) => objetos(l).filter((e) => Object.hasOwn(REDES, e.rede) && ESTADOS.includes(e.estado)).map((e) => ({ rede: e.rede, conta: texto(e.conta), estado: e.estado, t: Date.parse(e.quando) || 0, saiu: Date.parse(e.saiu_em) || Date.parse(e.quando) || 0, id: texto(e.id), link: linkWeb(e.link), motivo: texto(e.motivo) }));
 
 /* ---------- redes: o mesmo vídeo em várias redes vira um cartão ---------- */
 
@@ -282,6 +296,17 @@ function casar(videos, grupos) {
     for (const [, gs] of pares) for (const g of gs) donos.set(g, (donos.get(g) || 0) + 1);
     for (const [v, gs] of pares) if (umPorConta(gs) && gs.every((g) => donos.get(g) === 1)) { v.posts = gs.flat().sort((a, b) => a.t - b.t); gs.forEach((g) => soltos.delete(g)); }
   };
+  // O que a skill postou tem número e link: não precisa adivinhar pelo título. Ainda não lido na rede, entra sem views.
+  for (const v of videos) {
+    const pegar = (g) => { v.posts.push(...g); soltos.delete(g); };
+    for (const e of v.envios.filter((x) => x.estado === "saiu")) {
+      const g = [...soltos].find((x) => x.some((p) => p.rede === e.rede && ((e.id && p.id === e.id) || (e.link && p.link && nomeDoLink(p.link) === nomeDoLink(e.link)))));
+      if (g) pegar(g);
+      else if (!v.posts.some((p) => p.rede === e.rede)) v.posts.push({ rede: e.rede, conta: e.rede + ":" + e.conta, nomeDaConta: e.conta, id: e.id, titulo: v.titulo, k: chaveDe(""), t: e.saiu, link: e.link, views: null, capa: null, novo: true });
+    }
+    if (v.posts.length) for (const g of [...soltos]) if (igual(v, g, true) && Math.abs(g[0].t - v.posts[0].t) <= 2 * DIA && umPorConta([v.posts, g])) pegar(g);
+    v.posts.sort((a, b) => a.t - b.t);
+  }
   const comData = videos.filter((v) => v.i && (v.passou || v.etapa === "agendado" || v.etapa === "publicado"));
   rodada(videos.filter((v) => v.link), (v, g) => g.some((p) => p.link && nomeDoLink(p.link) === nomeDoLink(v.link)));
   rodada(comData, (v, g) => v.i.hora && Math.abs(g[0].t - v.i.t) <= 2 * HORA && igual(v, g, false));
@@ -295,6 +320,19 @@ function casar(videos, grupos) {
     if (g) { v.nota = "achei um post com este título no " + REDES[g[0].rede] + ". Já saiu?"; v.urgente = v.talvez = true; }
   }
   return [...soltos];
+}
+/** Vídeo que a skill posta: a etapa vem do que aconteceu em cada rede. Problema na frente de tudo, porque pede a pessoa. */
+function acompanhar(v, agora) {
+  const feitas = new Set([...v.posts.map((p) => p.rede), ...v.feitas]), abertos = v.envios.filter((e) => !feitas.has(e.rede) && e.estado !== "anulado");
+  for (const e of abertos) if (e.estado === "autorizado" && e.t + ATRASO < agora) Object.assign(e, { estado: "atrasou", motivo: "passou da hora e nada foi postado. O computador estava ligado?" });
+  v.problemas = abertos.filter((e) => ["erro", "duvida", "atrasou"].includes(e.estado));
+  v.saindo = abertos.some((e) => SAINDO.includes(e.estado));
+  v.falta = [...new Set(v.redes.map(redeDe))].filter((x) => x && !feitas.has(x) && !abertos.some((e) => e.rede === x));
+  if (v.problemas.length) Object.assign(v, { etapa: "aprovar", urgente: true, passou: false, nota: v.problemas.map((e) => REDES[e.rede] + ": " + (e.motivo || "não saiu")).join(". ") });
+  else if (abertos.length) Object.assign(v, { etapa: "agendado", autorizado: true, urgente: false, passou: false, nota: "", i: deUtc(abertos[0].t) });
+  else if (feitas.size && v.falta.length) Object.assign(v, { etapa: "aprovar", urgente: true, passou: false, nota: "falta postar no " + v.falta.map((x) => REDES[x]).join(" e no ") + ". Já postou?" });
+  else if (feitas.size) v.etapa = "publicado";
+  else { const a = v.envios.find((e) => e.estado === "anulado"); if (a && a.motivo && v.etapa === "agendado") v.nota = a.motivo; v.falta = []; }
 }
 const MELHOR_CAPA = ["tiktok", "instagram", "facebook", "youtube"];
 const capaDoGrupo = (ps) => ps.filter((p) => p.capa).sort((a, b) => MELHOR_CAPA.indexOf(a.rede) - MELHOR_CAPA.indexOf(b.rede))[0]?.capa || null;
@@ -313,20 +351,22 @@ function livres(q, videos, agora) {
 }
 
 /** Tudo o que a tela mostra, já pronto. Se isto não mudou, a tela não é tocada: por isso ela não pisca. */
-function montar(q, r, agora) {
-  const videos = lerPlano(q, agora), soltos = casar(videos, agrupar(lerPosts(r)));
-  for (const g of soltos) videos.push({ id: "post:" + g[0].conta + ":" + g[0].id, titulo: g[0].titulo || "Vídeo sem legenda", etapa: "publicado", nota: "", i: deUtc(g[0].t), arquivo: "", src: null, capa: null, canal: "", redes: [], legenda: "", link: null, posts: g });
+function montar(q, r, agora, env = envio) {
+  const videos = lerPlano(q, agora, env), soltos = casar(videos, agrupar(lerPosts(r))), ligadas = lista(SITE ? q.postar : env && env.redes).filter((x) => Object.hasOwn(REDES, x));
+  for (const v of videos) if (v.envios.length || (ligadas.length && v.feitas.length)) acompanhar(v, agora);
+  for (const g of soltos) videos.push({ id: "post:" + g[0].conta + ":" + g[0].id, titulo: g[0].titulo || "Vídeo sem legenda", etapa: "publicado", nota: "", i: deUtc(g[0].t), arquivo: "", src: null, capa: null, canal: "", redes: [], legenda: "", link: null, posts: g, envios: [], feitas: [], legendas: {}, falta: [], problemas: [] });
   for (const v of videos) {
     v.capa = v.capa || capaDoGrupo(v.posts);
     v.views = somar(v.posts);
     v.quando = v.i ? quando(v.i, agora) : "";
     const vistas = new Set(v.posts.map((p) => p.rede));
-    v.icones = [...[...vistas].map((x) => ({ rede: x, nome: REDES[x] })), ...v.redes.filter((x) => !vistas.has(redeDe(x))).map((x) => ({ rede: redeDe(x), nome: redeDe(x) ? REDES[redeDe(x)] : x, falta: v.posts.length > 0 }))];
+    v.icones = [...[...vistas].map((x) => ({ rede: x, nome: REDES[x] })), ...v.redes.filter((x) => !vistas.has(redeDe(x))).map((x) => ({ rede: redeDe(x), nome: redeDe(x) ? REDES[redeDe(x)] : x, falta: v.posts.length > 0 && !v.feitas.includes(redeDe(x)) && !v.autorizado }))];
     for (const p of v.posts) p.quando = quando(deUtc(p.t), agora);
   }
   const de = (e) => videos.filter((v) => v.etapa === e), marcados = de("agendado").sort((a, b) => a.i.t - b.i.t);
   const lido = Date.parse(r && r.lido_em);
   return {
+    ligadas, saindo: videos.filter((v) => v.saindo && !v.problemas.length).length, viewsNoAr: ligadas.length ? somar(de("publicado")) : null,
     nome: texto(q.nome), marcados: marcados.length, proximo: marcados[0]?.id,
     agenda: [...marcados, ...livres(q, videos, agora).map((l) => ({ ...l, quando: quando(l.i, agora) }))].sort((a, b) => a.i.t - b.i.t),
     colunas: COLUNAS.map(([etapa, nome, vazio]) => ({ etapa, nome, vazio, videos: de(etapa).sort((a, b) => b.urgente - a.urgente) })),
@@ -404,10 +444,11 @@ function icone({ rede, nome, falta }) {
   return n;
 }
 const marcar = (n, v) => { n.dataset.nome = "v" + [...v.id].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7).toString(36); return n; };
-const linhaDeViews = (v) => v.views !== null && el("span", { className: "views" }, plural(v.views, "view", "views"));
+const linhaDeViews = (v) => (v.views !== null ? el("span", { className: "views" }, plural(v.views, "view", "views")) : v.posts.some((p) => p.novo) && el("span", { className: "leve" }, "Acabou de sair"));
+const selo = (v) => v.autorizado && el("span", { className: v.saindo ? "selo saindo" : "selo" }, v.saindo ? "Saindo agora" : "Autorizado");
 function cartaz(v) {
   return el("button", { type: "button", className: "cartaz", foco: v.id, onclick: () => abrir(v.id) }, el("b", {}, v.quando || "sem data"), capa(v),
-    el("span", { className: "icones" }, v.icones.map(icone)), el("span", { className: "nome" }, v.titulo), linhaDeViews(v));
+    el("span", { className: "icones" }, v.icones.map(icone)), el("span", { className: "nome" }, v.titulo), selo(v), linhaDeViews(v));
 }
 function ficha(v) {
   return el("button", { type: "button", className: "ficha", foco: v.id, onclick: () => abrir(v.id) }, capa(v),
@@ -435,7 +476,7 @@ function desenhar() {
   const rolagem = [".saida ol", ".no-ar ol"].map((s) => [s, tela.querySelector(s)?.scrollLeft || 0]);
   document.title = m.nome || "Quadro de vídeos";
   const quantos = (e) => m.colunas.find((c) => c.etapa === e).videos.length;
-  const resumo = [quantos("producao") && quantos("producao") + " em produção", quantos("aprovar") && plural(quantos("aprovar"), "espera você", "esperam você"), quantos("pronto") && plural(quantos("pronto"), "pronto sem data", "prontos sem data")].filter(Boolean).join(", ") || "Nada em produção agora";
+  const resumo = [m.saindo && num(m.saindo) + " saindo agora", quantos("producao") && quantos("producao") + " em produção", quantos("aprovar") && plural(quantos("aprovar"), "espera você", "esperam você"), quantos("pronto") && plural(quantos("pronto"), "pronto sem data", "prontos sem data")].filter(Boolean).join(", ") || "Nada em produção agora";
   tela.replaceChildren(...[
     el("header", { className: "topo" }, el("div", {}, el("h1", {}, m.marcados ? plural(m.marcados, "vídeo marcado para sair", "vídeos marcados para sair") : "Nenhum vídeo marcado para sair"), el("p", {}, (m.nome ? m.nome + ". " : "") + resumo + ".")),
       SITE && el("button", { type: "button", className: "bt", foco: "sair", onclick: sair }, "Sair")),
@@ -450,6 +491,7 @@ function desenhar() {
       m.contas.length ? [m.lido && el("p", {}, "Lidas " + m.lido + "."), el("ul", {}, m.contas.map(cartaoDaConta))] : el("p", {}, "Ligue as redes para ver seguidores, views e o que já saiu. YouTube e TikTok só precisam do seu @."),
       !SITE && el("button", { type: "button", className: "bt", foco: "redes", onclick: (e) => copiar(m.contas.length ? "No quadro de vídeos, leia as minhas redes de novo." : "No quadro de vídeos, ligue as minhas redes. O meu @ é: ", e.currentTarget) }, m.contas.length ? "Ler de novo" : "Ligar as redes")),
     m.publicados.length > 0 && el("section", { className: "no-ar" }, el("h2", {}, "Publicados ", el("span", {}, num(m.publicados.length))),
+      m.viewsNoAr !== null && el("p", { className: "total" }, plural(m.viewsNoAr, "view", "views") + " somando tudo que saiu."),
       el("ol", {}, (abertas.has("publicado") ? m.publicados : m.publicados.slice(0, NO_AR)).map((v) => marcar(el("li", {}, cartaz(v)), v))), maisOuMenos("publicado", m.publicados.length, NO_AR)),
   ].filter(Boolean));
   for (const [s, x] of rolagem) { const n = tela.querySelector(s); if (n) n.scrollLeft = x; }
@@ -470,7 +512,7 @@ function mudar() {
 /* ---------- vídeo aberto ---------- */
 
 /* A tela não grava nada: cada botão copia um pedido pronto para colar na IA, que muda o quadro. */
-async function copiar(pedido, botao) {
+async function copiar(pedido, botao, feito = "Copiado. Cole na IA") {
   let ok = true;
   try { await navigator.clipboard.writeText(pedido); } catch {
     const t = el("textarea", { value: pedido });
@@ -478,7 +520,7 @@ async function copiar(pedido, botao) {
   }
   const antes = botao.dataset.nome || botao.textContent;
   botao.dataset.nome = antes;
-  botao.textContent = ok ? "Copiado. Cole na IA" : "Não consegui copiar";
+  botao.textContent = ok ? feito : "Não consegui copiar";
   setTimeout(() => { botao.textContent = antes; }, 2500);
 }
 function abrir(id) {
@@ -489,12 +531,18 @@ function abrir(id) {
   const dia = el("input", { type: "datetime-local", ariaLabel: "Dia e hora" });
   const comData = (nome, forte) => [dia, acao(nome, () => { if (!dia.value) { dia.focus(); return null; } return "marque " + qual + " para " + dia.value.replace("T", " às ") + "."; }, forte)];
   const saiu = () => acao("Saiu", () => "o vídeo " + qual + " foi publicado. Passe para publicado.", true);
-  const acoes = v.passou ? [saiu(), ...comData("Marcar outro dia")]
+  const nomes = (l) => l.map((x) => REDES[x]).join(" e "), sim = " Antes me mostre o que vai sair e espere o meu sim.";
+  const postar = (l, nome, forte) => l.length > 0 && acao(nome, () => "poste " + qual + " no " + nomes(l) + (v.etapa === "agendado" ? ", " + v.quando : "") + "." + sim, forte);
+  const minhas = v.falta.filter((x) => modelo.ligadas.includes(x)), semSim = modelo.ligadas.filter((x) => v.redes.some((y) => redeDe(y) === x) && !v.envios.some((e) => e.rede === x && e.estado !== "anulado")), quebradas = v.problemas.filter((e) => e.estado !== "duvida").map((e) => e.rede), naDuvida = v.problemas.filter((e) => e.estado === "duvida");
+  const acoes = v.problemas.length ? [...naDuvida.flatMap((e) => [acao("Saiu no " + REDES[e.rede], () => "conferi no " + REDES[e.rede] + ": " + qual + " saiu.", true), acao("Não saiu no " + REDES[e.rede], () => "conferi no " + REDES[e.rede] + ": " + qual + " não saiu.")]), postar(quebradas, "Tentar de novo", true)]
+    : v.falta.length && v.etapa === "aprovar" ? [acao("Já postei no " + nomes(v.falta), () => "já postei " + qual + " no " + nomes(v.falta) + ", à mão.", true), postar(minhas, "Postar por mim no " + nomes(minhas))]
+    : v.autorizado ? [!v.saindo && acao(v.envios.some((e) => e.estado === "agendado_la") ? "Cancelar (o que já está na rede, apague lá)" : "Não postar mais", () => "cancele a postagem automática de " + qual + ".")]
+    : v.passou ? [saiu(), ...comData("Marcar outro dia")]
     : v.etapa === "aprovar" ? [v.talvez && saiu(), acao("Aprovar", () => "aprove " + qual + ". Ele vai para prontos, sem data.", !v.talvez), acao("Pedir mudança", () => "devolva " + qual + " para produção. O que precisa mudar: ")]
     : v.etapa === "fila" ? [acao("Começar", () => "passe " + qual + " para produção.", true)]
     : v.etapa === "producao" ? [acao("Mandar para aprovar", () => "passe " + qual + " para esperando aprovação.", true)]
     : v.etapa === "pronto" ? [v.talvez && saiu(), ...comData("Marcar", !v.talvez)]
-    : v.etapa === "agendado" ? [...comData("Trocar o dia", true), acao("Tirar da agenda", () => "tire a data de " + qual + ". Ele volta para prontos.")] : [];
+    : v.etapa === "agendado" ? [postar(semSim, "Postar por mim", true), ...comData("Trocar o dia", !semSim.length), acao("Tirar da agenda", () => "tire a data de " + qual + ". Ele volta para prontos.")] : [];
   const nome = v.etapa === "agendado" ? "Marcado" : v.etapa === "publicado" ? "Publicado" : COLUNAS.find((c) => c[0] === v.etapa)[1];
   let midia = null;
   if (v.src) {
@@ -502,20 +550,25 @@ function abrir(id) {
     if (v.capa) midia.poster = v.capa;
     midia.onerror = () => midia.replaceWith(el("p", { className: "leve" }, "O navegador não conseguiu abrir este arquivo. Ele pode ter mudado de lugar ou estar num formato que só o seu editor abre."));
   } else if (v.capa) midia = el("img", { className: "parada", src: v.capa, alt: "" });
-  const faltam = v.icones.filter((i) => !v.posts.length || i.falta);
+  const vistas = v.posts.map((p) => p.rede), andando = v.envios.filter((e) => e.estado !== "anulado" && !vistas.includes(e.rede)), aMao = modelo.ligadas.length > 0 && v.etapa !== "publicado" ? [...new Set(v.redes.map(redeDe))].filter((x) => x && !vistas.includes(x) && !v.feitas.includes(x) && !andando.some((e) => e.rede === x) && !modelo.ligadas.includes(x)) : [];
+  const faltam = v.icones.filter((i) => (!v.posts.length || i.falta) && !vistas.includes(i.rede) && !andando.some((e) => e.rede === i.rede) && !aMao.includes(i.rede));
+  const comoVai = (e) => { const q = quando(deUtc(e.t), Date.now()); return { autorizado: "autorizado, sai " + q, agendado_la: "marcado dentro do " + REDES[e.rede] + ", sai " + q, atrasou: e.motivo, duvida: "não sei se saiu. " + maiuscula(e.motivo), erro: "não saiu: " + e.motivo }[e.estado] || "saindo agora"; };
+  const legendaDe = (x) => texto(v.legendas[x]) || v.legenda;
   janela.replaceChildren(el("div", { className: midia ? "aberto midia" : "aberto" }, midia, el("div", {},
     el("h2", { id: "titulo-aberto", tabIndex: -1 }, v.titulo),
     el("p", { className: "leve" }, (v.canal ? v.canal + ". " : "") + nome + (v.quando && !v.passou ? ", " + v.quando : "") + (v.views !== null && v.posts.length > 1 ? ". " + plural(v.views, "view", "views") + " no total" : "") + "."),
-    v.nota && el("p", {}, maiuscula(v.nota)),
-    (v.posts.length > 0 || faltam.length > 0) && el("ul", {},
-      v.posts.map((p) => el("li", {}, icone({ rede: p.rede, nome: REDES[p.rede] }), el("span", {}, p.link ? el("a", { href: p.link, target: "_blank", rel: "noopener noreferrer" }, REDES[p.rede]) : REDES[p.rede], el("small", {}, p.nomeDaConta + ", " + p.quando + (p.views === null ? ", sem o número de views" : ", " + plural(p.views, "view", "views")))))),
+    v.nota && !v.problemas.length && el("p", {}, maiuscula(v.nota)),
+    (v.posts.length > 0 || faltam.length > 0 || andando.length > 0 || aMao.length > 0) && el("ul", {},
+      v.posts.map((p) => el("li", {}, icone({ rede: p.rede, nome: REDES[p.rede] }), el("span", {}, p.link ? el("a", { href: p.link, target: "_blank", rel: "noopener noreferrer" }, REDES[p.rede]) : REDES[p.rede], el("small", {}, p.nomeDaConta + ", " + p.quando + (p.novo ? ". As views vêm na próxima leitura" : p.views === null ? ", sem o número de views" : ", " + plural(p.views, "view", "views")))))),
+      andando.map((e) => el("li", {}, icone({ rede: e.rede, nome: REDES[e.rede] }), el("span", {}, e.link ? el("a", { href: e.link, target: "_blank", rel: "noopener noreferrer" }, REDES[e.rede]) : REDES[e.rede], el("small", { className: v.problemas.includes(e) ? "ruim" : "" }, (e.conta ? e.conta + ", " : "") + comoVai(e))))),
+      aMao.map((x) => el("li", {}, icone({ rede: x, nome: REDES[x] }), el("span", {}, REDES[x], el("small", {}, "você posta à mão. O arquivo é o que está aqui embaixo"), el("span", { className: "acoes" }, el("a", { className: "bt", href: ENVIAR[x], target: "_blank", rel: "noopener noreferrer" }, "Abrir o envio"), legendaDe(x) && el("button", { type: "button", className: "bt", onclick: (e) => copiar(legendaDe(x), e.currentTarget, "Legenda copiada") }, "Copiar a legenda"))))),
       faltam.map((i) => el("li", {}, icone(i), el("span", {}, i.nome, i.falta && el("small", {}, "está no plano, ainda não vi lá"))))),
     v.link && !v.posts.length && el("p", {}, el("a", { href: v.link, target: "_blank", rel: "noopener noreferrer" }, "Ver na rede")),
     v.legenda && el("p", { className: "legenda", tabIndex: 0 }, v.legenda),
     v.arquivo && el("p", { className: "leve" }, v.arquivo),
     SITE && v.arquivo && el("p", { className: "leve" }, "O vídeo fica no seu computador. Aqui ele não toca."),
-    acoes.length > 0 && el("div", { className: "acoes" }, acoes),
-    acoes.length > 0 && el("p", { className: "leve" }, "O botão copia o pedido. Cole na sua IA e o quadro muda."),
+    acoes.some(Boolean) && el("div", { className: "acoes" }, acoes),
+    acoes.some(Boolean) && el("p", { className: "leve" }, "O botão copia o pedido. Cole na sua IA e o quadro muda."),
     el("div", {}, el("button", { type: "button", className: "bt", onclick: () => janela.close() }, "Fechar")))));
   janela.dataset.de = id;
   janela.showModal();
@@ -528,7 +581,7 @@ janela.addEventListener("close", () => { janela.replaceChildren(); focar(janela.
 
 function avisar(m) { if (aviso.textContent !== m) aviso.textContent = m; aviso.hidden = !m; }
 
-/* ---------- no computador: videos.js e posts.js ---------- */
+/* ---------- no computador: videos.js, posts.js e envios.js ---------- */
 
 let textoLido = "";
 const carregar = (arquivo, nome) => new Promise((ok) => {
@@ -542,12 +595,13 @@ let volta = 0;
 async function ler() {
   const v = await carregar("videos.js", "QUADRO");
   // posts.js pode não existir, e cada tentativa suja o registro do navegador: tenta com menos pressa.
-  const p = volta++ % 5 === 0 ? await carregar("posts.js", "POSTS") : null;
+  const vez = volta++ % 5 === 0, p = vez ? await carregar("posts.js", "POSTS") : null, e = vez || envio ? await carregar("envios.js", "ENVIOS") : null;
   if (!v.achou) return avisar("Não achei o videos.js ao lado desta tela. Os dois arquivos precisam ficar na mesma pasta.");
   if (!v.dados || !Array.isArray(v.dados.videos)) return avisar("Não consegui ler o videos.js: há um erro de escrita nele. Peça à sua IA para conferir o arquivo.");
   avisar("");
   if (p && (!p.achou || (p.dados && Array.isArray(p.dados.contas)))) redes = p.dados || null;
-  const agora = JSON.stringify([v.dados, redes]);
+  if (e) envio = e.achou && e.dados && Array.isArray(e.dados.envios) ? e.dados : null;
+  const agora = JSON.stringify([v.dados, redes, envio]);
   if (agora === textoLido) return;
   textoLido = agora; plano = v.dados;
   mudar();

@@ -1,6 +1,6 @@
 ---
 name: quadro-de-videos
-description: Monta um quadro visual com todos os vídeos da pessoa - agenda com capas e horários livres, na fila, em produção, esperando aprovação, prontos sem data e publicados. Junta YouTube, TikTok, Instagram e Facebook com views e seguidores, e põe o quadro no site da pessoa, com senha, no endereço que ela pedir. Use quando a pessoa pedir para organizar vídeos, Reels, Shorts ou TikToks, ver a agenda de posts, saber o que falta aprovar ou publicar, ver as views de todas as redes num lugar só, ligar uma rede ao quadro, pôr o quadro no site, ou disser "quadro de vídeos". Use também para mudar o quadro que já existe - marcar data, aprovar, mover, incluir vídeo novo. Não posta em rede social.
+description: Monta um quadro visual com todos os vídeos da pessoa - agenda com capas e horários livres, na fila, em produção, esperando aprovação, prontos sem data e publicados. Junta YouTube, TikTok, Instagram e Facebook com views e seguidores, põe o quadro no site da pessoa, com senha, e posta por ela no Instagram, no Facebook e no YouTube, na hora marcada, só depois do sim dela para cada vídeo. Use quando a pessoa pedir para organizar vídeos, Reels, Shorts ou TikToks, ver a agenda de posts, saber o que falta aprovar ou publicar, ver as views de todas as redes num lugar só, ligar uma rede ao quadro, pôr o quadro no site, postar ou agendar um vídeo ("posta esse vídeo no Instagram hoje às 18h"), saber se um vídeo saiu, ou disser "quadro de vídeos". Use também para mudar o quadro que já existe - marcar data, aprovar, mover, incluir vídeo novo, cancelar um post. No TikTok não posta: deixa a legenda e o link prontos.
 ---
 
 # Quadro de vídeos
@@ -13,8 +13,9 @@ O quadro fica dentro da pasta dos vídeos: `quadro-de-videos/quadro.html` (a tel
 | Mudar algo no quadro | **Mudar**, abaixo |
 | Ligar as redes, ver views, atualizar os números | Leia `guias/redes.md` |
 | Pôr no site, abrir no celular, atualizar sozinho | Leia `guias/site.md` |
+| Postar, agendar post, cancelar post, saber se saiu | Leia `guias/postar.md` **antes de qualquer comando** |
 
-Os guias e o script `scripts/quadro.mjs` estão ao lado deste arquivo. **O quadro só lê as redes: não posta, não agenda e não apaga nada nelas.**
+Os guias e o script `scripts/quadro.mjs` estão ao lado deste arquivo. **Ligar as redes é só para ler. Postar é outra chave, que a pessoa liga se quiser, e nenhum vídeo sai sem o sim dela para aquele vídeo.** O script nunca apaga nem edita nada nas redes.
 
 ## Montar
 
@@ -24,7 +25,7 @@ Os guias e o script `scripts/quadro.mjs` estão ao lado deste arquivo. **O quadr
 4. **Escreva `videos.js`** no formato abaixo, com um item para cada vídeo.
 5. **Confira.** Número de vídeos na pasta = número de itens com `arquivo` (ou diga quais ficaram fora). Todo `arquivo` existe. O texto depois de `window.QUADRO =` é JSON válido.
 6. **Abra** a tela (`start` no Windows, `open` no Mac). Não deu? Diga à pessoa qual arquivo abrir com dois cliques.
-7. **Conte em até 5 linhas:** onde está o quadro, quantos em cada etapa, o que você não conseguiu descobrir e um exemplo de pedido usando um vídeo dela. Feche dizendo que dá para ligar as redes (YouTube e TikTok só com o @) e pôr o quadro no site com senha.
+7. **Conte em até 5 linhas:** onde está o quadro, quantos em cada etapa, o que você não conseguiu descobrir e um exemplo de pedido usando um vídeo dela. Feche dizendo que dá para ligar as redes (YouTube e TikTok só com o @), pôr o quadro no site com senha e postar por ela.
 
 ## O arquivo de dados
 
@@ -52,6 +53,7 @@ window.QUADRO = {
 | `capa` | Imagem de capa, se houver uma do lado do vídeo. Sem ela, a tela usa um quadro do próprio vídeo |
 | `data` | `AAAA-MM-DDTHH:MM`, no horário da pessoa. Obrigatório em `agendado`; em `publicado`, o dia em que saiu |
 | `redes`, `canal`, `nota`, `legenda`, `link` | Se souber. `nota` é uma linha curta: "falta a legenda" |
+| `saiu_em` | Redes em que a pessoa disse que já postou à mão: `["TikTok"]` |
 
 `horarios` são as horas em que a pessoa costuma postar; a tela mostra os livres dos próximos 7 dias. Ela não disse? Use as horas que se repetem na agenda. Não há agenda? Deixe `[]` e pergunte no fim.
 
@@ -74,13 +76,15 @@ Data que já passou continua `agendado`: a tela pergunta se saiu. Nunca troque p
 2. Mude **só** o que foi pedido e deixe os outros itens como estão. "Marca para sexta às 18h": `etapa` vira `agendado` e `data` recebe o dia certo. Se já houver vídeo nesse horário, avise antes de marcar.
 3. Pediu para atualizar: compare com a pasta, inclua os novos e não apague ninguém. Arquivo que sumiu ganha `nota` "arquivo não encontrado".
 4. Confira se continua JSON válido e responda numa linha.
-5. `config.json` tem `site`? O quadro do site só muda quando é publicado de novo: ofereça, e siga `guias/site.md`.
+5. O vídeo tinha autorização para postar? Mudar legenda, hora, conta ou arquivo anula: avise e siga `guias/postar.md`.
+6. `config.json` tem `site`? O quadro do site só muda quando é publicado de novo: ofereça, e siga `guias/site.md`.
 
 A pessoa cola um pedido que começa com "No quadro de vídeos": veio de um botão da tela. Faça.
 
 ## Limites
 
 - Não mova, renomeie, edite nem apague vídeo. O quadro só aponta para eles.
-- Não poste em rede social. "Agendado" aqui é o plano da pessoa: quem posta é ela. Diga isso na primeira vez que marcar uma data.
+- "Agendado" é o plano da pessoa, não uma ordem de postar. Sem o postar ligado, quem posta é ela: diga isso na primeira vez que marcar uma data.
+- **Postar só pelo `guias/postar.md`:** mostrar exatamente o que vai sair, esperar a resposta da pessoa e só então autorizar. "Posta às 18h" é o pedido, não o sim. Nunca responda por ela, nem poste por navegador ou por outro caminho.
 - Nada vai para a internet sem pedido. Antes de publicar no site, mostre o que vai subir e espere o sim.
 - Chave e senha ficam só em `~/.quadro-de-videos/segredos.env`. Não peça no chat, não leia e não mostre esse arquivo.

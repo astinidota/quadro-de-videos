@@ -13,7 +13,9 @@ Skill grátis para o [Claude Code](https://claude.com/product/claude-code). Voc�
 - Põe o quadro no seu site, no endereço que você pedir, trancado com senha. Abre no celular.
 - Pode reler as redes sozinho a cada 6 horas, se o site estiver no GitHub.
 
-Ele só mostra e organiza: não posta, não agenda e não apaga nada nas redes.
+- Posta por você no Instagram, no Facebook (Página) e no YouTube, na hora marcada, se você ligar. Antes de cada post ele mostra o vídeo, a conta, a legenda e a hora, e espera o seu sim. No TikTok, deixa a legenda e o link prontos, e você envia.
+
+Ele não apaga nem edita nada nas redes. Se você não ligar o postar, ele só mostra e organiza.
 
 ## Instalar
 
@@ -28,6 +30,7 @@ Depois abra uma conversa nova na pasta dos seus vídeos e peça:
 - `/quadro-de-videos Monte o quadro com os vídeos desta pasta.`
 - `Ligue o meu YouTube @canal e o meu TikTok @perfil no quadro.`
 - `Ponha o quadro no meu site, em /quadro.`
+- `Poste o vídeo do girassol no Instagram amanhã às 18h.`
 
 ## O que precisa
 
@@ -36,16 +39,26 @@ Depois abra uma conversa nova na pasta dos seus vídeos e peça:
 | O quadro no computador | Só o Claude Code |
 | Redes e site | [Node 20](https://nodejs.org) ou mais novo |
 | YouTube e TikTok | O @ do perfil |
-| Instagram e Facebook | Uma chave grátis da Meta. O passo a passo está em [guias/redes.md](guias/redes.md) |
+| Ver Instagram e Facebook | Uma chave grátis da Meta. O passo a passo está em [guias/redes.md](guias/redes.md) |
+| Postar no Instagram | Conta profissional ligada a uma Página do Facebook, chave da Meta e o computador ligado na hora. Veja [guias/postar.md](guias/postar.md) |
+| Postar no Facebook | Uma Página e a mesma chave |
+| Postar no YouTube | Um projeto grátis no Google |
 
 ## Segurança
 
 - A senha do site é sorteada, e os dados sobem trancados com AES-256. O vídeo não sobe.
 - Chaves e senha ficam em `~/.quadro-de-videos`, no seu computador, fora do site. A atualização automática guarda a senha, e as chaves se você quiser, nos segredos do seu repositório no GitHub.
+- As chaves de postar são separadas das de leitura e nunca vão para o site nem para o GitHub.
 
-## O que ainda não foi testado
+## O que foi testado, e como
 
-Instagram e Facebook foram testados com um servidor de teste, ainda não com conta real. Testado no Windows, ainda não num Mac. Achou um problema? Abra uma [issue](https://github.com/astinidota/quadro-de-videos/issues), sem colar chave nem senha.
+| | Conta real | Servidor de teste |
+|---|---|---|
+| Ler YouTube e TikTok | Sim | Sim |
+| Ler Instagram e Facebook | Ainda não | Sim |
+| Postar no Instagram, no Facebook e no YouTube | **Ainda não** | Sim |
+
+Comece por um vídeo simples e confira se ele saiu. Testado no Windows, ainda não num Mac. Achou um problema? Abra uma [issue](https://github.com/astinidota/quadro-de-videos/issues), sem colar chave nem senha.
 
 ## Créditos
 

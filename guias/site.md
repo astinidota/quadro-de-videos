@@ -76,7 +76,7 @@ Só para site guardado no GitHub. Lê as redes de novo e publica os números; o 
 
 1. Rode `node "<pasta da skill>/scripts/quadro.mjs" automatico "<pasta>/quadro-de-videos"`. Ele cria `.github/workflows/quadro-de-videos.yml` e uma cópia do script.
 2. Mande a senha ao GitHub, sem mostrar: `node "<pasta da skill>/scripts/quadro.mjs" segredos "<pasta>/quadro-de-videos"`. Precisa do `gh` conectado. O script escreve em qual repositório guardou: confira se é o do site.
-3. Instagram ou Facebook ligados? Pergunte se a pessoa quer guardar essas chaves no GitHub. Quer: repita o comando do passo 2 com `redes` no fim. Não quer: essas redes ficam com a última leitura do computador.
+3. Instagram ou Facebook ligados? Pergunte se a pessoa quer guardar essas chaves no GitHub. Quer: repita o comando do passo 2 com `redes` no fim. O script pergunta à rede se a chave é só de leitura e recusa a que consegue postar: nesse caso, crie outra pelo `guias/redes.md`. Não quer: essas redes ficam com a última leitura do computador.
 4. Com o ok da pessoa, publique, rode `gh workflow run quadro-de-videos.yml` e veja se terminou bem.
 
 Avise o que vale para o caso dela:

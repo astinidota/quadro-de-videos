@@ -1,6 +1,6 @@
 # Ligar as redes
 
-O script `scripts/quadro.mjs` (na pasta da skill) lê as redes e grava `posts.js` ao lado do quadro. Só lê: não posta, não comenta, não apaga. Precisa do Node 20 ou mais novo (`node -v`). Não tem? Peça à pessoa para instalar em https://nodejs.org. Sem Node o quadro continua funcionando, só com o plano.
+O script `scripts/quadro.mjs` (na pasta da skill) lê as redes e grava `posts.js` ao lado do quadro. Só lê: não posta, não comenta, não apaga. Para postar, a chave é outra (`guias/postar.md`). Precisa do Node 20 ou mais novo (`node -v`). Não tem? Peça à pessoa para instalar em https://nodejs.org. Sem Node o quadro continua funcionando, só com o plano.
 
 Sem `quadro-de-videos/videos.js` ainda? Se há vídeos na pasta, monte o quadro primeiro, pelo SKILL.md. Se a pessoa só quer ver as redes, copie a tela e escreva `videos.js` com `"videos": []`.
 
@@ -25,7 +25,7 @@ Serve para conta profissional (empresa ou criador, grátis, muda nas configuraç
 1. Entre em https://developers.facebook.com com o seu Facebook e clique em **Criar app** (Create App).
 2. Se perguntar o tipo, escolha **Outro** (Other) e depois **Empresa** (Business). Se mostrar uma lista de usos, escolha o do Instagram. O nome do app é livre.
 3. No painel do app, no Instagram, clique em **Configurar** (Set up) e abra **Configuração da API com login do Instagram** (API setup with Instagram login).
-4. Adicione a sua conta, que precisa ser pública. Clique em **Gerar token** (Generate token), entre no Instagram e aceite. As permissões que o quadro usa são `instagram_business_basic` e `instagram_business_manage_insights`.
+4. Adicione a sua conta, que precisa ser pública. Clique em **Gerar token** (Generate token), entre no Instagram e aceite. Aceite só `instagram_business_basic` e `instagram_business_manage_insights`: chave que também posta não pode ir para o GitHub do site.
 5. Copie a chave e cole no arquivo de segredos (abaixo), depois de `INSTAGRAM_TOKEN=`. Duas contas: separe as chaves com vírgula.
 
 O Instagram recusou a conta no passo 4? No painel, em **Funções do app** (App roles), convide a conta como testadora do Instagram, e aceite o convite no Instagram, em Configurações > Apps e sites.
